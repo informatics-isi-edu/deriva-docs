@@ -568,6 +568,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#initial-setup">1. Initial setup</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#uploading-files">2. Uploading files</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#logging-out">3. Logging out</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#uploading-over-a-slow-or-unreliable-connection">Uploading over a slow or unreliable connection</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#from-a-remote-server">From a remote server</a><ul>
@@ -1493,6 +1494,26 @@
 <h3>3. Logging out<a class="headerlink" href="#logging-out" title="Permalink to this heading"></a></h3>
 <p>Authentication tokens expire after 30 minutes of activity; you can log out explicitly by clicking on the “Logout” button at the top of the window.</p>
 </section>
+<section id="uploading-over-a-slow-or-unreliable-connection">
+<h3>Uploading over a slow or unreliable connection<a class="headerlink" href="#uploading-over-a-slow-or-unreliable-connection" title="Permalink to this heading"></a></h3>
+<p>By default, DERIVA-Upload is tuned for fast, reliable networks, such as a university or office connection. If you are uploading from home, over Wi-Fi, or over any connection with slow upload speeds, you may see uploads fail with “timeout” errors or too many retries, or large files that never seem to finish. Most home internet plans upload much more slowly than they download, so a connection that feels fast for streaming video can still be slow for uploading data.</p>
+<p>Large files are sent to the server in pieces called “chunks”. By default each chunk is 25 MB, and each one has to finish within a fixed time limit. On a slow connection a chunk can run out of time before it finishes, and the uploader then has to send it again from the start.</p>
+<p>Changing two settings usually fixes this. To adjust the settings:</p>
+<ol class="arabic simple">
+<li><p>Click the “Options” button at the top of the main window.</p></li>
+<li><p>Select your server in the list and click “Edit” to open the “Server Configuration” form.</p></li>
+<li><p>Change the following settings:</p>
+<ul class="simple">
+<li><p><strong>Connect timeout (secs)</strong>: despite its name, this setting also controls how long the uploader waits for each chunk to finish sending, not just how long it waits to connect. Increase it to <strong>120</strong>.</p></li>
+<li><p><strong>Override chunk size (MB)</strong>: check this box and set the chunk size to <strong>10</strong>. Smaller chunks are each more likely to finish in time, and when one does fail, less data has to be sent again.</p></li>
+</ul>
+</li>
+<li><p>Click “OK” to close the “Server Configuration” form, then “OK” again to close “Options”.</p></li>
+</ol>
+<p>The new settings take effect the next time you click “Upload”. They are saved with your server configuration, so you only need to change them once.</p>
+<p>If uploads still time out, try a higher connect timeout (for example 300) or a smaller chunk size (5 MB is the smallest allowed). If your connection is fast and reliable, you can return to the defaults by setting the connect timeout back to 6 and unchecking “Override chunk size”. You can hover your mouse over any of these settings for a short description.</p>
+<p>You usually do not need to change the <strong>I/O timeout (secs)</strong> setting. It only controls how long the uploader waits for the server to reply after a chunk has been sent, not how long the sending itself may take.</p>
+</section>
 </section>
 <section id="from-a-remote-server">
 <h2>From a remote server<a class="headerlink" href="#from-a-remote-server" title="Permalink to this heading"></a></h2>
@@ -1539,6 +1560,10 @@ Login Successful
 </ul>
 <p>For example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>deriva-upload-cli --catalog 2 www.atlas-d2k.org $HOME/deriva
+</pre></div>
+</div>
+<p>If uploads fail with timeout errors over a slow or unreliable connection, the same settings described in <a class="reference internal" href="#uploading-over-a-slow-or-unreliable-connection"><span class="std std-ref">Uploading over a slow or unreliable connection</span></a> are available as command-line options. Note that <code class="docutils literal notranslate"><span class="pre">--chunk-size</span></code> is given in bytes, not MB. For example, this uses a 120 second connect timeout and 10 MB chunks:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>deriva-upload-cli --connect-timeout 120 --chunk-size 10485760 --catalog 2 www.atlas-d2k.org $HOME/deriva
 </pre></div>
 </div>
 </section>

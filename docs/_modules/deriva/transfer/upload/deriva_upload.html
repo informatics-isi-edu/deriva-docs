@@ -292,6 +292,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -299,6 +300,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../users-guide/annotations/pre-format.html#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -1052,6 +1054,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -1059,6 +1062,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../ermrestjs/user-docs/pre-format.html#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -2069,15 +2073,25 @@
                         <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span><span class="n">UploadState</span><span class="o">.</span><span class="n">Success</span><span class="p">,</span> <span class="s2">&quot;Complete&quot;</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>
                         <span class="n">completed</span> <span class="o">+=</span> <span class="mi">1</span>
                 <span class="k">except</span> <span class="n">HatracJobPaused</span><span class="p">:</span>
+                    <span class="c1"># Transfer state only exists once at least one chunk has completed, so the status may be None.</span>
+                    <span class="c1"># Always record the state change so the entry is not left marked as in-progress.</span>
                     <span class="n">status</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">getTransferStateStatus</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="n">status</span><span class="p">:</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span>
-                            <span class="n">UploadState</span><span class="o">.</span><span class="n">Paused</span><span class="p">,</span> <span class="s2">&quot;Paused: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">status</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span>
+                        <span class="n">UploadState</span><span class="o">.</span><span class="n">Paused</span><span class="p">,</span> <span class="s2">&quot;Paused: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">status</span> <span class="k">if</span> <span class="n">status</span> <span class="k">else</span> <span class="s2">&quot;Paused&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>
                     <span class="k">continue</span>
-                <span class="k">except</span> <span class="n">HatracJobTimeout</span><span class="p">:</span>
+                <span class="k">except</span> <span class="n">HatracJobTimeout</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                    <span class="c1"># Transfer state only exists once at least one chunk has completed, so a timeout on the first</span>
+                    <span class="c1"># chunk has no status. Previously that case left the entry marked as in-progress, which excluded</span>
+                    <span class="c1"># it from both the success and failure counts and so the failure was silently dropped. Always</span>
+                    <span class="c1"># record the timeout so it is reported as a failure. Transfer state (if any) is retained so that</span>
+                    <span class="c1"># a subsequent run can resume the upload.</span>
                     <span class="n">status</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">getTransferStateStatus</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="n">status</span><span class="p">:</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span><span class="n">UploadState</span><span class="o">.</span><span class="n">Timeout</span><span class="p">,</span> <span class="s2">&quot;Timeout&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>
+                    <span class="n">detail</span> <span class="o">=</span> <span class="s2">&quot;Timeout (</span><span class="si">%s</span><span class="s2">): </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">format_exception</span><span class="p">(</span><span class="n">e</span><span class="p">))</span> <span class="k">if</span> <span class="n">status</span> <span class="k">else</span> \
+                        <span class="s2">&quot;Timeout: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">format_exception</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Upload of file [</span><span class="si">%s</span><span class="s2">] failed. </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">detail</span><span class="p">))</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span><span class="n">UploadState</span><span class="o">.</span><span class="n">Timeout</span><span class="p">,</span> <span class="n">detail</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">status_callback</span><span class="p">:</span>
+                        <span class="n">status_callback</span><span class="p">()</span>
                     <span class="k">continue</span>
                 <span class="k">except</span> <span class="n">HatracJobAborted</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">file_status</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">FileUploadState</span><span class="p">(</span><span class="n">UploadState</span><span class="o">.</span><span class="n">Aborted</span><span class="p">,</span> <span class="s2">&quot;Aborted by user&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">asdict</span><span class="p">()</span>

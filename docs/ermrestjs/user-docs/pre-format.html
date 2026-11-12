@@ -295,6 +295,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -302,6 +303,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../users-guide/annotations/pre-format.html#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -1055,6 +1057,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -1062,6 +1065,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -1478,92 +1482,118 @@
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">pre_format</span></code> parameter of the annotation accepts an object with 3 properties.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">pre_format</span></code> parameter of the annotation accepts an object with 4 properties.</p>
 <ol class="arabic simple">
-<li><p><strong>format</strong>: (MANDATORY) It is the actual formatting string which is passed the column value and is mandatory. It uses POSIX standard to format strings.</p></li>
+<li><p><strong>format</strong>: (MANDATORY) It is the actual formatting string which is passed the column value and is mandatory. It uses a printf-style syntax based on <a class="reference external" href="https://github.com/alexei/sprintf.js">sprintf.js</a>. Each format is given a single value (the column value), so every placeholder formats that same value, unless it uses a <a class="reference internal" href="#named-arguments"><span class="std std-ref">named argument</span></a> to pick a part of it.</p></li>
 <li><p><strong>bool_true_value</strong> and <strong>bool_false_value</strong>: (OPTIONAL) These properties help to swap values of boolean true and false with relevant string values.</p></li>
+<li><p><strong>timezone</strong>: (OPTIONAL) Only used for <code class="docutils literal notranslate"><span class="pre">date</span></code>, <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>, and <code class="docutils literal notranslate"><span class="pre">timestamptz</span></code> columns. An IANA timezone name like <code class="docutils literal notranslate"><span class="pre">UTC</span></code> or <code class="docutils literal notranslate"><span class="pre">America/New_York</span></code> to show the value in, instead of the viewer’s timezone. Refer to <a class="reference internal" href="#timezones"><span class="std std-ref">Timezones</span></a> for more details.</p></li>
 </ol>
 <section id="syntax">
 <h2>Syntax<a class="headerlink" href="#syntax" title="Permalink to this heading"></a></h2>
 <p>The format string uses following syntax:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%</span><span class="p">[</span><span class="n">flags</span><span class="p">][</span><span class="n">width</span><span class="p">][</span><span class="o">.</span><span class="n">precision</span><span class="p">]</span><span class="nb">type</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%</span><span class="p">[(</span><span class="n">key</span><span class="p">)][</span><span class="n">flags</span><span class="p">][</span><span class="n">width</span><span class="p">][</span><span class="o">.</span><span class="n">precision</span><span class="p">]</span><span class="nb">type</span>
 </pre></div>
 </div>
 <p>The placeholders in the format string are marked by <code class="docutils literal notranslate"><span class="pre">%</span></code> and are followed by one or more of these elements, in this order:</p>
 <section id="flags-field">
 <h3>Flags field:<a class="headerlink" href="#flags-field" title="Permalink to this heading"></a></h3>
 <p>The Flags field can be zero or more (in any order) of:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">-</span> <span class="p">(</span><span class="n">minus</span><span class="p">)</span> <span class="n">Left</span><span class="o">-</span><span class="n">align</span> <span class="n">the</span> <span class="n">output</span> <span class="n">of</span> <span class="n">this</span> <span class="n">placeholder</span><span class="o">.</span> <span class="p">(</span><span class="n">The</span> <span class="n">default</span> <span class="ow">is</span> <span class="n">to</span> <span class="n">right</span><span class="o">-</span><span class="n">align</span> <span class="n">the</span> <span class="n">output</span><span class="o">.</span><span class="p">)</span><span class="o">.</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">-</span> <span class="p">(</span><span class="n">minus</span><span class="p">)</span> <span class="n">Left</span><span class="o">-</span><span class="n">align</span> <span class="n">the</span> <span class="n">output</span> <span class="n">of</span> <span class="n">this</span> <span class="n">placeholder</span><span class="o">.</span> <span class="p">(</span><span class="n">The</span> <span class="n">default</span> <span class="ow">is</span> <span class="n">to</span> <span class="n">right</span><span class="o">-</span><span class="n">align</span> <span class="n">the</span> <span class="n">output</span><span class="o">.</span><span class="p">)</span>
           <span class="n">This</span> <span class="ow">is</span> <span class="n">used</span> <span class="ow">in</span> <span class="n">conjunction</span> <span class="k">with</span> <span class="n">width</span> <span class="n">field</span><span class="o">.</span>
 
-<span class="o">+</span> <span class="p">(</span><span class="n">plus</span><span class="p">)</span>  <span class="n">Prepends</span> <span class="n">a</span> <span class="n">plus</span> <span class="k">for</span> <span class="n">positive</span> <span class="n">signed</span><span class="o">-</span><span class="n">numeric</span> <span class="n">types</span><span class="o">.</span> <span class="n">positive</span> <span class="o">=</span> <span class="o">+</span><span class="p">,</span> <span class="n">negative</span> <span class="o">=</span> <span class="o">-</span>
+<span class="o">+</span> <span class="p">(</span><span class="n">plus</span><span class="p">)</span>  <span class="n">Prepends</span> <span class="n">a</span> <span class="n">plus</span> <span class="k">for</span> <span class="n">positive</span> <span class="n">numbers</span> <span class="k">with</span> <span class="n">the</span> <span class="n">d</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="ow">and</span> <span class="n">g</span> <span class="n">types</span><span class="o">.</span> <span class="n">positive</span> <span class="o">=</span> <span class="o">+</span><span class="p">,</span> <span class="n">negative</span> <span class="o">=</span> <span class="o">-</span>
           <span class="p">(</span><span class="n">The</span> <span class="n">default</span> <span class="n">doesn</span><span class="s1">&#39;t prepend anything in front of positive numbers.)</span>
 
-<span class="mi">0</span> <span class="p">(</span><span class="n">zero</span><span class="p">)</span>  <span class="n">When</span> <span class="n">the</span> <span class="s1">&#39;width&#39;</span> <span class="n">option</span> <span class="ow">is</span> <span class="n">specified</span><span class="p">,</span> <span class="n">prepends</span> <span class="n">zeros</span> <span class="k">for</span> <span class="n">numeric</span> <span class="n">types</span><span class="o">.</span> <span class="p">(</span><span class="n">The</span> <span class="n">default</span> <span class="n">prepends</span> <span class="n">spaces</span><span class="o">.</span><span class="p">)</span>
-          <span class="n">For</span> <span class="n">example</span><span class="p">,</span> <span class="n">printf</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%2X</span><span class="s2">&quot;</span><span class="p">,</span><span class="mi">3</span><span class="p">)</span> <span class="n">produces</span>  <span class="mi">3</span><span class="p">,</span> <span class="k">while</span> <span class="n">printf</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%02X</span><span class="s2">&quot;</span><span class="p">,</span><span class="mi">3</span><span class="p">)</span> <span class="n">produces</span> <span class="ow">in</span> <span class="mf">03.</span>
+<span class="mi">0</span> <span class="p">(</span><span class="n">zero</span><span class="p">)</span>  <span class="n">When</span> <span class="n">the</span> <span class="s1">&#39;width&#39;</span> <span class="n">option</span> <span class="ow">is</span> <span class="n">specified</span><span class="p">,</span> <span class="n">prepends</span> <span class="n">zeros</span> <span class="n">instead</span> <span class="n">of</span> <span class="n">spaces</span><span class="p">,</span> <span class="k">for</span> <span class="n">every</span> <span class="nb">type</span> <span class="k">except</span> <span class="n">j</span><span class="o">.</span>
+          <span class="n">For</span> <span class="n">example</span><span class="p">,</span> <span class="o">%</span><span class="mi">2</span><span class="n">X</span> <span class="k">with</span> <span class="mi">3</span> <span class="n">produces</span> <span class="s2">&quot; 3&quot;</span><span class="p">,</span> <span class="k">while</span> <span class="o">%</span><span class="mi">02</span><span class="n">X</span> <span class="n">produces</span> <span class="s2">&quot;03&quot;</span><span class="o">.</span>
+          <span class="n">Combined</span> <span class="k">with</span> <span class="n">the</span> <span class="n">minus</span> <span class="n">flag</span><span class="p">,</span> <span class="n">the</span> <span class="n">zeros</span> <span class="n">go</span> <span class="n">on</span> <span class="n">the</span> <span class="n">right</span><span class="p">:</span> <span class="o">%</span><span class="mi">0</span><span class="o">-</span><span class="mi">5</span><span class="n">s</span> <span class="k">with</span> <span class="s2">&quot;&gt;&quot;</span> <span class="n">produces</span> <span class="s2">&quot;&gt;0000&quot;</span><span class="p">,</span>
+          <span class="ow">and</span> <span class="o">%-</span><span class="mi">05</span><span class="n">d</span> <span class="k">with</span> <span class="mi">2</span> <span class="n">produces</span> <span class="s2">&quot;20000&quot;</span><span class="o">.</span>
 
-<span class="s1">&#39; (quote) It separates numeric types by thousands using a comma (,) or other characters according to localization</span>
+<span class="s1">&#39; (quote) Separates thousands for the d, i, e, f, and g types, keeping the formatted decimals.</span>
+          <span class="n">The</span> <span class="n">separators</span> <span class="n">follow</span> <span class="n">the</span> <span class="n">browser</span><span class="s1">&#39;s locale, e.g. %&#39;</span><span class="mf">.2</span><span class="n">f</span> <span class="k">with</span> <span class="mf">1234.5</span> <span class="n">produces</span> <span class="s2">&quot;1,234.50&quot;</span> <span class="ow">in</span> <span class="n">en</span><span class="o">-</span><span class="n">US</span>
+          <span class="ow">and</span> <span class="s2">&quot;1.234,50&quot;</span> <span class="ow">in</span> <span class="n">de</span><span class="o">-</span><span class="n">DE</span><span class="o">.</span> <span class="n">Values</span> <span class="ow">in</span> <span class="n">exponent</span> <span class="n">form</span> <span class="n">are</span> <span class="ow">not</span> <span class="n">changed</span><span class="o">.</span>
 
 <span class="c1">#{char}   An optional padding specifier that says what character to use for padding (if specified).</span>
-          <span class="n">Possible</span> <span class="n">values</span> <span class="n">are</span> <span class="nb">any</span> <span class="n">other</span> <span class="n">character</span> <span class="n">precedeed</span> <span class="n">by</span> <span class="n">a</span> <span class="c1"># (hash). print(&quot;%#_5d&quot;,10) produces ___10</span>
+          <span class="n">Possible</span> <span class="n">values</span> <span class="n">are</span> <span class="nb">any</span> <span class="n">character</span> <span class="k">except</span> <span class="n">the</span> <span class="n">digits</span> <span class="mi">1</span><span class="o">-</span><span class="mi">9</span> <span class="ow">and</span> <span class="n">newlines</span><span class="p">,</span> <span class="n">preceded</span> <span class="n">by</span> <span class="n">a</span> <span class="c1"># (hash).</span>
+          <span class="n">For</span> <span class="n">example</span><span class="p">,</span> <span class="o">%</span><span class="c1">#_5d with 10 produces &quot;___10&quot;.</span>
+
+<span class="p">(</span><span class="n">space</span><span class="p">)</span>   <span class="n">Pads</span> <span class="k">with</span> <span class="n">spaces</span><span class="p">,</span> <span class="n">which</span> <span class="ow">is</span> <span class="n">already</span> <span class="n">the</span> <span class="n">default</span><span class="o">.</span> <span class="n">Unlike</span> <span class="n">C</span><span class="p">,</span> <span class="n">it</span> <span class="n">doesn</span><span class="s1">&#39;t add a space before positive numbers.</span>
 </pre></div>
 </div>
 </section>
 <section id="width-field">
 <h3>Width field<a class="headerlink" href="#width-field" title="Permalink to this heading"></a></h3>
 <p>The Width field specifies a minimum number of characters to output, and is typically used to pad fixed-width fields, where the fields would otherwise be smaller, although it does not cause truncation of oversized fields.</p>
-<p>For example, <code class="docutils literal notranslate"><span class="pre">printf(&quot;%*d&quot;,</span> <span class="pre">5,</span> <span class="pre">10)</span></code> will result in <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">10&quot;</span></code> being printed, with a total width of 5 characters.</p>
-<p>Though not part of the width field, a leading zero is interpreted as the zero-padding flag mentioned above, and a negative value is treated as the positive value in conjunction with the left-alignment flag mentioned above.</p>
-<p>When used with the j (JSON) type specifier, the padding length specifies the tab size used for indentation.</p>
+<p>For example, <code class="docutils literal notranslate"><span class="pre">%5d</span></code> with <code class="docutils literal notranslate"><span class="pre">10</span></code> will result in <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">10&quot;</span></code> being printed, with a total width of 5 characters.</p>
+<p>Though not part of the width field, a leading zero is interpreted as the zero-padding flag mentioned above.</p>
+<p>When used with the j (JSON) type specifier, the width is the number of spaces used for indentation, and the output isn’t padded.</p>
 </section>
 <section id="precision-field">
 <h3>Precision Field<a class="headerlink" href="#precision-field" title="Permalink to this heading"></a></h3>
 <p>The Precision field usually specifies a maximum limit on the output, depending on the particular formatting type.</p>
-<p>For floating point numeric types, it specifies the number of digits to the right of the decimal point that the
-output should be rounded.</p>
-<p>For the string type, it limits the number of characters that should be output, after which the string is truncated.</p>
-<p>For example, <code class="docutils literal notranslate"><span class="pre">printf(&quot;%.3s&quot;,</span> <span class="pre">3.42134)</span></code> will result in <code class="docutils literal notranslate"><span class="pre">3.421</span></code> being printed.</p>
+<ul class="simple">
+<li><p>For <code class="docutils literal notranslate"><span class="pre">e</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code>, it specifies the number of digits after the decimal point that the output should be rounded to. For example, <code class="docutils literal notranslate"><span class="pre">%.3f</span></code> with <code class="docutils literal notranslate"><span class="pre">3.42134</span></code> results in <code class="docutils literal notranslate"><span class="pre">3.421</span></code>.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">g</span></code>, it specifies the number of significant digits. A precision of 0 is treated as 1, and a precision above 100 is not allowed.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">s</span></code> and <code class="docutils literal notranslate"><span class="pre">t</span></code>, it limits the number of characters that should be output, after which the string is truncated. For example, <code class="docutils literal notranslate"><span class="pre">%.3s</span></code> with <code class="docutils literal notranslate"><span class="pre">3.42134</span></code> results in <code class="docutils literal notranslate"><span class="pre">3.4</span></code>. <code class="docutils literal notranslate"><span class="pre">v</span></code> works the same way, but only for string values.</p></li>
+<li><p>Other types ignore it. For example, unlike C, <code class="docutils literal notranslate"><span class="pre">%.3d</span></code> doesn’t zero-pad the integer.</p></li>
+</ul>
 </section>
 <section id="type-field">
 <h3>Type Field<a class="headerlink" href="#type-field" title="Permalink to this heading"></a></h3>
 <p>It can be any of:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>% — yields a literal % character
-b — yields an integer as a binary number
-c — yields an integer as the character with that ASCII value
-d or i — yields an integer as a signed decimal number
-e — yields a float using scientific notation
-u — yields an integer as an unsigned decimal number
-f — yields a float as is; see notes on precision above
-o — yields an integer as an octal number
-s — yields a string as is
-t — yields true or false
-X — yields an integer as a hexadecimal number (upper-case)
-j — yields a JavaScript object or array as a JSON encoded string
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%%</span>     <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="n">literal</span> <span class="o">%</span> <span class="n">character</span>
+<span class="n">b</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">a</span> <span class="n">binary</span> <span class="n">number</span>
+<span class="n">c</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">the</span> <span class="n">character</span> <span class="k">with</span> <span class="n">that</span> <span class="n">character</span> <span class="n">code</span>
+<span class="n">d</span> <span class="ow">or</span> <span class="n">i</span> <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">a</span> <span class="n">signed</span> <span class="n">decimal</span> <span class="n">number</span>
+<span class="n">e</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="nb">float</span> <span class="n">using</span> <span class="n">scientific</span> <span class="n">notation</span>
+<span class="n">f</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="nb">float</span> <span class="k">as</span> <span class="ow">is</span><span class="p">;</span> <span class="n">see</span> <span class="n">notes</span> <span class="n">on</span> <span class="n">precision</span> <span class="n">above</span>
+<span class="n">g</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="nb">float</span> <span class="k">with</span> <span class="n">the</span> <span class="n">given</span> <span class="n">number</span> <span class="n">of</span> <span class="n">significant</span> <span class="n">digits</span><span class="o">.</span> <span class="n">Trailing</span> <span class="n">zeros</span> <span class="n">are</span> <span class="n">dropped</span><span class="p">,</span> <span class="ow">and</span> <span class="n">unlike</span> <span class="n">C</span>
+         <span class="n">there</span><span class="s1">&#39;s no exponent form for values between 1e-6 and 1e21 (</span><span class="si">%.2g</span><span class="s1"> with 123456 yields 120000).</span>
+<span class="n">o</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">an</span> <span class="n">octal</span> <span class="n">number</span>
+<span class="n">s</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="n">string</span> <span class="k">as</span> <span class="ow">is</span>
+<span class="n">t</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">true</span> <span class="ow">or</span> <span class="n">false</span> <span class="p">(</span><span class="ow">or</span> <span class="n">bool_true_value</span> <span class="ow">and</span> <span class="n">bool_false_value</span><span class="p">)</span><span class="o">.</span> <span class="n">The</span> <span class="n">strings</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span> <span class="s2">&quot;false&quot;</span><span class="p">,</span> <span class="s2">&quot;0&quot;</span><span class="p">,</span>
+         <span class="ow">and</span> <span class="s2">&quot;&quot;</span> <span class="n">are</span> <span class="n">read</span> <span class="k">as</span> <span class="n">booleans</span><span class="o">.</span>
+<span class="n">u</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">an</span> <span class="n">unsigned</span> <span class="n">decimal</span> <span class="n">number</span>
+<span class="n">v</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">the</span> <span class="n">primitive</span> <span class="n">value</span> <span class="n">of</span> <span class="n">the</span> <span class="n">argument</span> <span class="p">(</span><span class="n">valueOf</span><span class="p">)</span>
+<span class="n">X</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">an</span> <span class="n">integer</span> <span class="k">as</span> <span class="n">a</span> <span class="n">hexadecimal</span> <span class="n">number</span> <span class="p">(</span><span class="n">upper</span><span class="o">-</span><span class="n">case</span><span class="p">)</span>
+<span class="n">j</span>      <span class="p">:</span> <span class="n">yields</span> <span class="n">a</span> <span class="n">JavaScript</span> <span class="nb">object</span> <span class="ow">or</span> <span class="n">array</span> <span class="k">as</span> <span class="n">a</span> <span class="n">JSON</span> <span class="n">encoded</span> <span class="n">string</span>
 </pre></div>
 </div>
 </section>
+<section id="not-supported">
+<h3>Not supported<a class="headerlink" href="#not-supported" title="Permalink to this heading"></a></h3>
+<p>The following parts of C’s printf and sprintf.js are not supported, and using them throws an error:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">*</span></code> for the width or precision, and positional arguments like <code class="docutils literal notranslate"><span class="pre">%1$s</span></code>, since each format is given a single value.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">F</span></code>, and <code class="docutils literal notranslate"><span class="pre">G</span></code> types, and length modifiers like <code class="docutils literal notranslate"><span class="pre">%ld</span></code> or <code class="docutils literal notranslate"><span class="pre">%hd</span></code>.</p></li>
+</ul>
+</section>
 <section id="named-arguments">
 <h3>Named arguments:<a class="headerlink" href="#named-arguments" title="Permalink to this heading"></a></h3>
-<p>Format strings may contain replacement fields rather than positional placeholders. Instead of referring to a certain argument, you can now refer to a certain key within an object. Replacement fields are surrounded by rounded parentheses - <code class="docutils literal notranslate"><span class="pre">(</span></code> and <code class="docutils literal notranslate"><span class="pre">)</span></code> - and begin with a keyword that refers to a key:</p>
+<p>Format strings may contain replacement fields rather than positional placeholders. Instead of referring to the whole value, you can refer to a certain key within it. Replacement fields are surrounded by parentheses - <code class="docutils literal notranslate"><span class="pre">(</span></code> and <code class="docutils literal notranslate"><span class="pre">)</span></code> - and begin with a key:</p>
 <div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="nx">value</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Dolly&#39;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="nx">format</span><span class="w"> </span><span class="p">=&gt;</span><span class="s1">&#39;Hello %(name)s&#39;</span>
+<span class="nx">format</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="s1">&#39;Hello %(name)s&#39;</span>
 
-<span class="nx">Output</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">Hello</span><span class="w"> </span><span class="nx">Dolly</span>
+<span class="nx">output</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">Hello</span><span class="w"> </span><span class="nx">Dolly</span>
 </pre></div>
 </div>
-<p>Keywords in replacement fields can be optionally followed by any number of keywords or indexes:</p>
-<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="nx">value</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Dolly&#39;</span><span class="p">},</span>
-<span class="w">    </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Molly&#39;</span><span class="p">},</span>
-<span class="w">    </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Polly&#39;</span><span class="p">},</span>
-<span class="p">]</span>
+<p>Keys in replacement fields can be optionally followed by any number of keys or indexes:</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="nx">value</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">users</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Dolly&#39;</span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Molly&#39;</span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Polly&#39;</span><span class="p">},</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="p">}</span>
 
 <span class="nx">format</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="s1">&#39;Hello %(users[0].name)s, %(users[1].name)s and %(users[2].name)s&#39;</span>
 
-<span class="nx">output</span><span class="w"> </span><span class="p">=&gt;</span>
+<span class="nx">output</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">Hello</span><span class="w"> </span><span class="nx">Dolly</span><span class="p">,</span><span class="w"> </span><span class="nx">Molly</span><span class="w"> </span><span class="nx">and</span><span class="w"> </span><span class="nx">Polly</span>
 </pre></div>
 </div>
+<p>Indexes can also be written in the handlebars style (<code class="docutils literal notranslate"><span class="pre">users.0.name</span></code> or <code class="docutils literal notranslate"><span class="pre">users.[0].name</span></code>), and when the value itself is an array, it can be indexed directly (<code class="docutils literal notranslate"><span class="pre">[0].name</span></code> or <code class="docutils literal notranslate"><span class="pre">0.name</span></code>). Keys can contain letters, digits, and <code class="docutils literal notranslate"><span class="pre">_</span></code> (but can’t start with a digit), and indexes are digits only, so keys with other characters, like handlebars’ <code class="docutils literal notranslate"><span class="pre">[Column</span> <span class="pre">Name]</span></code>, are not supported.</p>
+<p>If a key doesn’t exist, it’s formatted as an empty string: <code class="docutils literal notranslate"><span class="pre">s</span></code> yields <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">t</span></code> yields <code class="docutils literal notranslate"><span class="pre">false</span></code>, and the number types yield <code class="docutils literal notranslate"><span class="pre">NaN</span></code> (<code class="docutils literal notranslate"><span class="pre">u</span></code>, <code class="docutils literal notranslate"><span class="pre">o</span></code>, and <code class="docutils literal notranslate"><span class="pre">X</span></code> yield <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p>
 </section>
 </section>
 <section id="examples">
@@ -1678,7 +1708,7 @@ j — yields a JavaScript object or array as a JSON encoded string
 <td style="text-align: left;">'%g'</td>
 <td style="text-align: left;">3.141592653589793</td>
 <td style="text-align: left;">'3.141592653589793'</td>
-<td style="text-align: left;">Float, shortest representation</td>
+<td style="text-align: left;">Float as-is</td>
 </tr>
 <tr>
 <td style="text-align: left;">'%o'</td>
@@ -1953,13 +1983,13 @@ j — yields a JavaScript object or array as a JSON encoded string
 <tr>
 <td style="text-align: left;">'%f %s'</td>
 <td style="text-align: left;">-12.34</td>
-<td style="text-align: left;">'-12.34 xxx'</td>
-<td style="text-align: left;">Multiple placeholders</td>
+<td style="text-align: left;">'-12.34 -12.34'</td>
+<td style="text-align: left;">Multiple placeholders format the same value</td>
 </tr>
 <tr>
 <td style="text-align: left;">'%2j'</td>
 <td style="text-align: left;">{ "foo": "bar" }</td>
-<td style="text-align: left;">'{\n  "foo":"bar"\n}'</td>
+<td style="text-align: left;">'{\n  "foo": "bar"\n}'</td>
 <td style="text-align: left;">Pretty-print JSON with 2-space indent</td>
 </tr>
 <tr>
@@ -1986,12 +2016,24 @@ j — yields a JavaScript object or array as a JSON encoded string
 <td style="text-align: left;">'     10,000.235'</td>
 <td style="text-align: left;">Thousand separator, 3 decimals</td>
 </tr>
+<tr>
+<td style="text-align: left;">%'.2f</td>
+<td style="text-align: left;">1234.5</td>
+<td style="text-align: left;">'1,234.50'</td>
+<td style="text-align: left;">Thousand separator keeps the decimals</td>
+</tr>
+<tr>
+<td style="text-align: left;">'%.2g'</td>
+<td style="text-align: left;">123456</td>
+<td style="text-align: left;">'120000'</td>
+<td style="text-align: left;">2 significant digits</td>
+</tr>
 </tbody>
 </table>
 <p>Example for using json keys in format</p>
 <div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="nx">Format</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="s2">&quot;My name is %(name)s. My age is %(age)d years and I study at %(school.name)s located in %(school.location)s. My GPA is %(grade).2f&quot;</span>
 
-<span class="nx">Value</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;John Doe&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">age</span><span class="o">:</span><span class="w"> </span><span class="mf">24</span><span class="p">,</span><span class="w"> </span><span class="nx">school</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;USC&#39;</span><span class="p">,</span><span class="w">  </span><span class="nx">location</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Los Angeles CA&#39;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">grade</span><span class="o">:</span><span class="w"> </span><span class="mf">3.9822</span><span class="w"> </span><span class="p">})</span>
+<span class="nx">Value</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;John Doe&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">age</span><span class="o">:</span><span class="w"> </span><span class="mf">24</span><span class="p">,</span><span class="w"> </span><span class="nx">school</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;USC&#39;</span><span class="p">,</span><span class="w">  </span><span class="nx">location</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Los Angeles CA&#39;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">grade</span><span class="o">:</span><span class="w"> </span><span class="mf">3.9822</span><span class="w"> </span><span class="p">}</span>
 
 <span class="nx">Output</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="s1">&#39;My name is John Doe. My age is 24 years and I study at USC located in Los Angeles CA. My GPA is 3.98&#39;</span>
 </pre></div>
@@ -1999,7 +2041,7 @@ j — yields a JavaScript object or array as a JSON encoded string
 </section>
 <section id="syntax-for-dates-and-timestamps">
 <h2>Syntax for Dates and Timestamps<a class="headerlink" href="#syntax-for-dates-and-timestamps" title="Permalink to this heading"></a></h2>
-<p><a class="reference external" href="https://momentjs.com/docs/#/parsing/string-format/">String + Formats</a> as defined in <code class="docutils literal notranslate"><span class="pre">moment.js</span></code> documentation.</p>
+<p><a class="reference external" href="https://momentjs.com/docs/#/displaying/format/">Format tokens</a> as defined in <code class="docutils literal notranslate"><span class="pre">moment.js</span></code> documentation.</p>
 <section id="most-common-year-month-and-day-tokens">
 <h3>Most common Year, Month, and Day tokens:<a class="headerlink" href="#most-common-year-month-and-day-tokens" title="Permalink to this heading"></a></h3>
 <table border="1" class="docutils">
@@ -2078,7 +2120,7 @@ j — yields a JavaScript object or array as a JSON encoded string
 <tr>
 <td><code>a A</code></td>
 <td><code>am pm</code></td>
-<td>Post or ante meridiem (Note the one character <code>a p</code> are also considered valid)</td>
+<td>Post or ante meridiem</td>
 </tr>
 <tr>
 <td><code>m mm</code></td>
@@ -2098,10 +2140,32 @@ j — yields a JavaScript object or array as a JSON encoded string
 <tr>
 <td><code>Z ZZ</code></td>
 <td><code>+12:00</code></td>
-<td>Offset from UTC as <code>+-HH:mm</code>, <code>+-HHmm</code>, or <code>Z</code></td>
+<td>Offset from UTC as <code>+-HH:mm</code> or <code>+-HHmm</code></td>
+</tr>
+<tr>
+<td><code>z zz</code></td>
+<td><code>PST</code></td>
+<td>Timezone abbreviation. It's empty unless <code>timezone</code> is set, and some timezones only have a numeric one (e.g. <code>-03</code>)</td>
 </tr>
 </tbody>
-</table></section>
+</table>
+</section>
+<section id="timezones">
+<h3>Timezones<a class="headerlink" href="#timezones" title="Permalink to this heading"></a></h3>
+<p>By default, the value is shown in the viewer’s timezone. Use the <code class="docutils literal notranslate"><span class="pre">timezone</span></code> property to show it in a fixed timezone instead:</p>
+<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;pre_format&quot;</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s2">&quot;format&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;YYYY-MM-DD HH:mm z&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">&quot;timezone&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;UTC&quot;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">timezone</span></code> accepts <a class="reference external" href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">IANA timezone names</a>, regardless of case. Prefer region names like <code class="docutils literal notranslate"><span class="pre">America/New_York</span></code>: abbreviations like <code class="docutils literal notranslate"><span class="pre">EST</span></code> are fixed offsets (<code class="docutils literal notranslate"><span class="pre">EST</span></code> is always <code class="docutils literal notranslate"><span class="pre">-05:00</span></code>, with no daylight saving time), and <code class="docutils literal notranslate"><span class="pre">Etc/GMT+5</span></code> means UTC-5.</p></li>
+<li><p>If the name is not valid, the column falls back to its default display, and an error is logged in the browser console.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">timestamp</span></code> (without time zone) and <code class="docutils literal notranslate"><span class="pre">date</span></code> values don’t have a timezone, so they’re first read in the viewer’s timezone and then converted, which means the result depends on who is viewing it. Avoid using <code class="docutils literal notranslate"><span class="pre">timezone</span></code> with <code class="docutils literal notranslate"><span class="pre">date</span></code> columns, since the date can move to the previous or next day.</p></li>
+<li><p>Include <code class="docutils literal notranslate"><span class="pre">z</span></code> in the format, so readers can tell the time isn’t in their own timezone.</p></li>
+</ul>
+</section>
 </section>
 </section>
 

@@ -295,6 +295,7 @@
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pre-format.html#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -302,6 +303,7 @@
 <li class="toctree-l3"><a class="reference internal" href="pre-format.html#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="pre-format.html#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="pre-format.html#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -1055,6 +1057,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#width-field">Width field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#precision-field">Precision Field</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#type-field">Type Field</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#not-supported">Not supported</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#named-arguments">Named arguments:</a></li>
 </ul>
 </li>
@@ -1062,6 +1065,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#syntax-for-dates-and-timestamps">Syntax for Dates and Timestamps</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#most-common-year-month-and-day-tokens">Most common Year, Month, and Day tokens:</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#most-common-hour-minute-second-millisecond-and-offset-tokens">Most common Hour, minute, second, millisecond, and offset tokens:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../ermrestjs/user-docs/pre-format.html#timezones">Timezones</a></li>
 </ul>
 </li>
 </ul>
@@ -2054,6 +2058,9 @@ Current time is {{{$moment.hours}}}:{{{$moment.minutes}}}:{{{$moment.seconds}}}:
 </pre></div>
 </div>
 <p>Keep in mind that <code class="docutils literal notranslate"><span class="pre">printf</span></code> doesn’t check the validity of the given values. So for example if the value might not be a number, you cannot blindly use the <code class="docutils literal notranslate"><span class="pre">d</span></code> type and should guard against it.</p>
+<blockquote>
+<div><p>⚠️ <strong>CAUTION:</strong> When the value comes from a column, pass the <a class="reference internal" href="#raw-values"><span class="std std-ref">raw</span></a> (<code class="docutils literal notranslate"><span class="pre">_</span></code>-prefixed) value, e.g. <code class="docutils literal notranslate"><span class="pre">{{printf</span> <span class="pre">_col</span> <span class="pre">&quot;%.2f&quot;}}</span></code>. The formatted column value of a number can include thousands separators (e.g. <code class="docutils literal notranslate"><span class="pre">1,234.5000</span></code>), so the number types throw an error and the whole template fails to render.</p>
+</div></blockquote>
 <p><a name="dates--timestamps"></a></p>
 </section>
 <section id="dates-timestamps">
@@ -2064,24 +2071,31 @@ Current time is {{{$moment.hours}}}:{{{$moment.minutes}}}:{{{$moment.seconds}}}:
 <blockquote>
 <div><p>📝 <strong>NOTE:</strong> This helper used to be called <code class="docutils literal notranslate"><span class="pre">formatDate</span></code> but was changed to the more accurate <code class="docutils literal notranslate"><span class="pre">formatDatetime</span></code> name. While both work, you should stop using <code class="docutils literal notranslate"><span class="pre">formatDate</span></code>.</p>
 </div></blockquote>
-<p>You can use the <code class="docutils literal notranslate"><span class="pre">formatDatetime</span></code> helper to take any <code class="docutils literal notranslate"><span class="pre">date</span></code>, <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>, or <code class="docutils literal notranslate"><span class="pre">timestamptz</span></code> value and format it according to the <a class="reference internal" href="pre-format.html#syntax-for-dates-and-timestamps"><span class="std std-ref">Pre Format Guide</span></a>.</p>
+<p>You can use the <code class="docutils literal notranslate"><span class="pre">formatDatetime</span></code> helper to take any <code class="docutils literal notranslate"><span class="pre">date</span></code>, <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>, or <code class="docutils literal notranslate"><span class="pre">timestamptz</span></code> value and format it according to the <a class="reference internal" href="pre-format.html#syntax-for-dates-and-timestamps"><span class="std std-ref">Pre Format Guide</span></a>. The format is required, and without it the helper returns an empty string.</p>
+<p>By default, the value is shown in the viewer’s timezone. Pass <code class="docutils literal notranslate"><span class="pre">timezone</span></code> with an <a class="reference external" href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">IANA timezone name</a> (e.g. <code class="docutils literal notranslate"><span class="pre">UTC</span></code> or <code class="docutils literal notranslate"><span class="pre">America/New_York</span></code>) to show it in a fixed timezone instead. Refer to <a class="reference internal" href="pre-format.html#timezones"><span class="std std-ref">Timezones</span></a> for which names work and how values without a timezone are handled. An unknown name returns an empty string, and a <code class="docutils literal notranslate"><span class="pre">null</span></code> value is treated as if <code class="docutils literal notranslate"><span class="pre">timezone</span></code> wasn’t passed.</p>
 <p>Syntax:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{{</span><span class="n">formatDatetime</span> <span class="n">value</span> <span class="nb">format</span><span class="p">}}</span>
+<span class="p">{{</span><span class="n">formatDatetime</span> <span class="n">value</span> <span class="nb">format</span> <span class="n">timezone</span><span class="o">=</span><span class="s2">&quot;UTC&quot;</span><span class="p">}}</span>
 </pre></div>
 </div>
 <blockquote>
 <div><p>⚠️ <strong>CAUTION:</strong> When the value comes from a column, pass the <a class="reference internal" href="#raw-values"><span class="std std-ref">raw</span></a> (<code class="docutils literal notranslate"><span class="pre">_</span></code>-prefixed) value, e.g. <code class="docutils literal notranslate"><span class="pre">{{formatDatetime</span> <span class="pre">_col</span> <span class="pre">'YYYY'}}</span></code>. The formatted column value of a <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>/<code class="docutils literal notranslate"><span class="pre">timestamptz</span></code> drops the timezone offset and sub-second precision, so re-formatting it can produce an inaccurate result.</p>
 </div></blockquote>
 <p>Example:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{{</span><span class="n">formatDatetime</span> <span class="s2">&quot;30-08-2018&#39; &#39;YYYY&#39;}} ==&gt; &#39;2018&#39;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-08-30&#39;</span> <span class="s1">&#39;YYYY&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;2018&#39;</span>
 
-<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;30-08-2018&#39;</span> <span class="s1">&#39;YYYY-MM-DD&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;2018-08-30&#39;</span>
+<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-08-30&#39;</span> <span class="s1">&#39;MM/DD/YYYY&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;08/30/2018&#39;</span>
 
-<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-09-25T00:12:34.00-07:00&#39;</span> <span class="s1">&#39;MM/DD/YYYY HH:mm A&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;09/25/2018 03:12 AM&#39;</span>
+<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-09-25T00:12:34.00-07:00&#39;</span> <span class="s1">&#39;MM/DD/YYYY HH:mm A&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;09/25/2018 03:12 AM&#39;</span> <span class="p">(</span><span class="k">for</span> <span class="n">a</span> <span class="n">viewer</span> <span class="ow">in</span> <span class="n">US</span> <span class="n">Eastern</span> <span class="n">time</span><span class="p">)</span>
+
+<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-09-25T00:12:34.00-07:00&#39;</span> <span class="s1">&#39;YYYY-MM-DD HH:mm z&#39;</span> <span class="n">timezone</span><span class="o">=</span><span class="s1">&#39;UTC&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;2018-09-25 07:12 UTC&#39;</span>
+
+<span class="p">{{</span><span class="n">formatDatetime</span> <span class="s1">&#39;2018-09-25T00:12:34.00-07:00&#39;</span> <span class="s1">&#39;YYYY-MM-DD HH:mm z&#39;</span> <span class="n">timezone</span><span class="o">=</span><span class="s1">&#39;America/New_York&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;2018-09-25 03:12 EDT&#39;</span>
 
 <span class="p">{{</span><span class="n">formatDatetime</span> <span class="n">_RCT</span> <span class="s1">&#39;MM/DD/YYYY HH:mm A&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="s1">&#39;09/25/2025 07:12 PM&#39;</span>
 </pre></div>
 </div>
+<p>The <code class="docutils literal notranslate"><span class="pre">z</span></code> token in the examples above prints the timezone abbreviation, so readers can tell the time isn’t in their own timezone.</p>
 </section>
 <section id="datetimetosnapshot-helper">
 <h4>datetimeToSnapshot helper<a class="headerlink" href="#datetimetosnapshot-helper" title="Permalink to this heading"></a></h4>
@@ -2105,15 +2119,19 @@ Current time is {{{$moment.hours}}}:{{{$moment.minutes}}}:{{{$moment.seconds}}}:
 <section id="snapshottodatetime-helper">
 <h4>snapshotToDatetime helper<a class="headerlink" href="#snapshottodatetime-helper" title="Permalink to this heading"></a></h4>
 <p><code class="docutils literal notranslate"><span class="pre">snapshotToDatetime</span></code> can be used to decode a snapshot value to a datetime value. If no format is provided, the output will be in the ISO format.</p>
+<p>Like <code class="docutils literal notranslate"><span class="pre">formatDatetime</span></code>, it accepts a <code class="docutils literal notranslate"><span class="pre">timezone</span></code>. It’s only applied when a format is given, since without one the output is the ISO value in UTC. An unknown timezone returns an empty string.</p>
 <p>Syntax</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="n">value</span> <span class="p">}}</span>
 <span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="n">value</span> <span class="nb">format</span> <span class="p">}}</span>
+<span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="n">value</span> <span class="nb">format</span> <span class="n">timezone</span><span class="o">=</span><span class="s2">&quot;UTC&quot;</span> <span class="p">}}</span>
 </pre></div>
 </div>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="s1">&#39;33N-PFKM-4DR0&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="mi">2025</span><span class="o">-</span><span class="mi">07</span><span class="o">-</span><span class="mi">26</span><span class="n">T19</span><span class="p">:</span><span class="mi">20</span><span class="p">:</span><span class="mf">30.000000</span><span class="o">+</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span>
 
 <span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="s1">&#39;33N-PFKM-4DR0&#39;</span> <span class="s1">&#39;YYYY-MM-DD&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="mi">2025</span><span class="o">-</span><span class="mi">07</span><span class="o">-</span><span class="mi">26</span>
+
+<span class="p">{{</span><span class="n">snapshotToDatetime</span> <span class="s1">&#39;33N-PFKM-4DR0&#39;</span> <span class="s1">&#39;YYYY-MM-DD HH:mm z&#39;</span> <span class="n">timezone</span><span class="o">=</span><span class="s1">&#39;America/Los_Angeles&#39;</span><span class="p">}}</span> <span class="o">==&gt;</span> <span class="mi">2025</span><span class="o">-</span><span class="mi">07</span><span class="o">-</span><span class="mi">26</span> <span class="mi">12</span><span class="p">:</span><span class="mi">20</span> <span class="n">PDT</span>
 </pre></div>
 </div>
 </section>

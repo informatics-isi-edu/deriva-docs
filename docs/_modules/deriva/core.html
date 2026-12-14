@@ -1463,7 +1463,7 @@
            <div itemprop="articleBody">
              
   <h1>Source code for deriva.core</h1><div class="highlight"><pre>
-<span></span><span class="n">__version__</span> <span class="o">=</span> <span class="s2">&quot;1.7.15&quot;</span>
+<span></span><span class="n">__version__</span> <span class="o">=</span> <span class="s2">&quot;1.8.0&quot;</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">deriva.core.utils.core_utils</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">deriva.core.base_cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseCLI</span><span class="p">,</span> <span class="n">KeyValuePairArgs</span>
@@ -1483,7 +1483,8 @@
                    <span class="n">requested_scope</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                    <span class="n">force_scope_lookup</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                    <span class="n">match_scope_tag</span><span class="o">=</span><span class="s2">&quot;deriva-all&quot;</span><span class="p">,</span>
-                   <span class="n">update_bdbag_keychain</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                   <span class="n">update_bdbag_keychain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                   <span class="n">client_credentials_file</span><span class="o">=</span><span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    This function is used to get authorization credentials (in dict form) for use with various deriva-py API calls</span>
 <span class="sd">    which take it as a parameter. A user must have already authenticated to the target host using either `deriva-auth`</span>
@@ -1505,11 +1506,27 @@
 <span class="sd">    :param update_bdbag_keychain: Updates the bdbag keychain file with the bearer token mapped to `host`. This is</span>
 <span class="sd">        done to ensure that the bdbag keychain is updated when a refreshable bearer-token gets refreshed during the</span>
 <span class="sd">        login check. Defaults to True.</span>
+<span class="sd">    :param client_credentials_file: Optional path to non-default location of the client-credentials file, which</span>
+<span class="sd">        holds the configuration of robots that mint and renew their own tokens. When it has an entry for `host`, the</span>
+<span class="sd">        result carries it under the key &quot;client-credentials&quot;, which DerivaBinding.set_credentials() prefers to a</span>
+<span class="sd">        stored token. None skips the file.</span>
 <span class="sd">    :return: A dict containing credential authorization values mapped by authorization type</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="c1"># load deriva credential set first</span>
     <span class="n">credentials</span> <span class="o">=</span> <span class="n">read_credential</span><span class="p">(</span><span class="n">credential_file</span> <span class="ow">or</span> <span class="n">DEFAULT_CREDENTIAL_FILE</span><span class="p">,</span> <span class="n">create_default</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">creds</span> <span class="o">=</span> <span class="n">credentials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">credentials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="nb">dict</span><span class="p">()))</span>
+
+    <span class="c1"># a robot&#39;s configuration, if this host has one</span>
+    <span class="k">if</span> <span class="n">client_credentials_file</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">hosts</span> <span class="o">=</span> <span class="n">read_client_credentials</span><span class="p">(</span><span class="n">client_credentials_file</span><span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">hosts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">lower</span><span class="p">()))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="c1"># the renewing credential re-reads an inline secret from this file at each renewal,</span>
+            <span class="c1"># so a rotated secret is picked up without a restart</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+            <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;client_credentials_file&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">client_credentials_file</span><span class="p">))</span>
+            <span class="n">creds</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">creds</span><span class="p">)</span>
+            <span class="n">creds</span><span class="p">[</span><span class="s2">&quot;client-credentials&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
 
     <span class="c1"># load globus credentials and merge, if present</span>
     <span class="k">if</span> <span class="n">globus_credential_file</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> \

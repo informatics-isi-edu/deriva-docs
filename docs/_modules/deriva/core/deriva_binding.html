@@ -1627,6 +1627,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_close_session</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_session</span> <span class="o">=</span> <span class="n">get_new_requests_session</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_server_uri</span> <span class="o">+</span> <span class="s1">&#39;/&#39;</span><span class="p">,</span>
                                                  <span class="n">session_config</span> <span class="k">if</span> <span class="n">session_config</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">session_config</span><span class="p">)</span>
+        <span class="c1"># a renewing credential (set_credentials) belongs to the binding, not to one session</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_auth&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_session</span><span class="o">.</span><span class="n">auth</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_auth</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_pre_get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">headers</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">check_path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
@@ -1679,10 +1682,20 @@
         <span class="k">return</span> <span class="n">r</span>
 
 <div class="viewcode-block" id="DerivaBinding.set_credentials"><a class="viewcode-back" href="../../../deriva-py/api/deriva.core.html#deriva.core.deriva_binding.DerivaBinding.set_credentials">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">set_credentials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">credentials</span><span class="p">,</span> <span class="n">server</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Install credentials on this binding&#39;s session, in order of precedence:</span>
+<span class="sd">        a robot&#39;s &#39;client-credentials&#39; entry (a renewing credential that mints and renews its own</span>
+<span class="sd">        tokens, see credenza_auth_utils.CredenzaClientCredentialsAuth), a &#39;bearer-token&#39;, a</span>
+<span class="sd">        &#39;cookie&#39;, or a username and password.&quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">credentials</span><span class="p">:</span>
             <span class="k">return</span>
         <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="s1">&#39;bearer-token&#39;</span> <span class="ow">in</span> <span class="n">credentials</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s1">&#39;client-credentials&#39;</span> <span class="ow">in</span> <span class="n">credentials</span><span class="p">:</span>
+            <span class="c1"># imported here: credenza_auth_utils imports deriva.core, which imports this module</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.utils.credenza_auth_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredenzaClientCredentialsAuth</span>
+            <span class="n">scheme</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_server_uri</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;://&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_auth</span> <span class="o">=</span> <span class="n">CredenzaClientCredentialsAuth</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="n">credentials</span><span class="p">[</span><span class="s1">&#39;client-credentials&#39;</span><span class="p">],</span> <span class="n">scheme</span><span class="o">=</span><span class="n">scheme</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_session</span><span class="o">.</span><span class="n">auth</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_auth</span>
+        <span class="k">elif</span> <span class="s1">&#39;bearer-token&#39;</span> <span class="ow">in</span> <span class="n">credentials</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_session</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s1">&#39;Authorization&#39;</span><span class="p">:</span> <span class="s1">&#39;Bearer </span><span class="si">{token}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="n">credentials</span><span class="p">[</span><span class="s1">&#39;bearer-token&#39;</span><span class="p">])})</span>
         <span class="k">elif</span> <span class="s1">&#39;cookie&#39;</span> <span class="ow">in</span> <span class="n">credentials</span><span class="p">:</span>
             <span class="n">cname</span><span class="p">,</span> <span class="n">cval</span> <span class="o">=</span> <span class="n">credentials</span><span class="p">[</span><span class="s1">&#39;cookie&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;=&#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
@@ -1813,6 +1826,21 @@
         <span class="n">url</span><span class="p">,</span> <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pre_mutate</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">headers</span><span class="p">,</span> <span class="n">guard_response</span><span class="p">)</span>
         <span class="n">r</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_session</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raise_for_status_412</span><span class="p">(</span><span class="n">r</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="DerivaBinding.close"><a class="viewcode-back" href="../../../deriva-py/api/deriva.core.html#deriva.core.deriva_binding.DerivaBinding.close">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release what this binding holds on the server: revoke the token of a renewing</span>
+<span class="sd">        credential (a robot&#39;s &#39;client-credentials&#39;, see set_credentials), so no session is left</span>
+<span class="sd">        behind, and close the HTTP session&#39;s connections.</span>
+
+<span class="sd">        Safe with any credentials and safe to call more than once. A bearer token, cookie or</span>
+<span class="sd">        password login is never revoked or changed: it belongs to the login that made it, which</span>
+<span class="sd">        other tools share, not to this binding. The binding stays usable: a later request</span>
+<span class="sd">        reconnects and, for a robot, mints a new token.&quot;&quot;&quot;</span>
+        <span class="n">auth</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;_auth&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">auth</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">auth</span><span class="o">.</span><span class="n">revoke</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_session</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_close_session</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

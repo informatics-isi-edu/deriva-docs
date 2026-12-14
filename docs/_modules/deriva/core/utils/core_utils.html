@@ -1472,10 +1472,13 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">errno</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">platform</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">urllib3</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">portalocker</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">requests.adapters</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPAdapter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib3.util.retry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Retry</span>
@@ -1495,6 +1498,15 @@
 <span class="n">DEFAULT_CHUNK_SIZE</span> <span class="o">=</span> <span class="n">Megabyte</span> <span class="o">*</span> <span class="mi">25</span>
 <span class="c1"># 5GB is the max chunk limit imposed by AWS S3, also a (generous) hard limit.</span>
 <span class="n">HARD_MAX_CHUNK_SIZE</span> <span class="o">=</span> <span class="n">Megabyte</span> <span class="o">*</span> <span class="mi">1000</span> <span class="o">*</span> <span class="mi">5</span>
+
+<span class="c1"># Block size used when sending file-like request bodies (e.g. upload chunks). urllib3 applies the connect timeout to the</span>
+<span class="c1"># sending of the request body, so with a file-like body each block must be sent within the connect timeout, rather than</span>
+<span class="c1"># the entire body. Large blocks avoid the throughput cost of many small socket writes, while small enough blocks keep the</span>
+<span class="c1"># minimum sustained upload rate (blocksize / connect timeout) low: 256KB with a 6 second timeout is ~350 Kbit/s.</span>
+<span class="n">DEFAULT_SEND_BLOCKSIZE</span> <span class="o">=</span> <span class="n">Kilobyte</span> <span class="o">*</span> <span class="mi">256</span>
+<span class="c1"># The send block size can only be configured with urllib3 2.x. With urllib3 1.26, the body is sent by http.client in its</span>
+<span class="c1"># default (8KB) blocks.</span>
+<span class="n">URLLIB3_SUPPORTS_BLOCKSIZE</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">urllib3</span><span class="o">.</span><span class="n">__version__</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&gt;=</span> <span class="mi">2</span>
 <span class="c1"># Max number of &quot;parts&quot; for AWS S3.</span>
 <span class="n">DEFAULT_MAX_CHUNK_LIMIT</span> <span class="o">=</span> <span class="mi">10000</span>
 <span class="c1"># A practical default limit for single request body payload size, similar to AWS S3 recommendation for payload sizes.</span>
@@ -1503,10 +1515,12 @@
 <span class="n">DEFAULT_HEADERS</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="n">DEFAULT_CONFIG_PATH</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s1">&#39;~&#39;</span><span class="p">),</span> <span class="s1">&#39;.deriva&#39;</span><span class="p">)</span>
 <span class="n">DEFAULT_CREDENTIAL_FILE</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DEFAULT_CONFIG_PATH</span><span class="p">,</span> <span class="s1">&#39;credential.json&#39;</span><span class="p">)</span>
+<span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DEFAULT_CONFIG_PATH</span><span class="p">,</span> <span class="s1">&#39;client-credentials.json&#39;</span><span class="p">)</span>
+<span class="n">CLIENT_CREDENTIALS_FILE_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
 <span class="n">DEFAULT_GLOBUS_CREDENTIAL_FILE</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DEFAULT_CONFIG_PATH</span><span class="p">,</span> <span class="s1">&#39;globus-credential.json&#39;</span><span class="p">)</span>
 <span class="n">DEFAULT_CONFIG_FILE</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DEFAULT_CONFIG_PATH</span><span class="p">,</span> <span class="s1">&#39;config.json&#39;</span><span class="p">)</span>
 <span class="n">DEFAULT_COOKIE_JAR_FILE</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">DEFAULT_CONFIG_PATH</span><span class="p">,</span> <span class="s1">&#39;cookies.txt&#39;</span><span class="p">)</span>
-<span class="n">DEFAULT_REQUESTS_TIMEOUT</span> <span class="o">=</span> <span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">63</span><span class="p">)</span>  <span class="c1"># (connect, read), integer in seconds</span>
+<span class="n">DEFAULT_REQUESTS_TIMEOUT</span> <span class="o">=</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">63</span><span class="p">)</span>  <span class="c1"># (connect, read), integer in seconds</span>
 <span class="n">DEFAULT_SESSION_CONFIG</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;timeout&quot;</span><span class="p">:</span> <span class="n">DEFAULT_REQUESTS_TIMEOUT</span><span class="p">,</span>
     <span class="s2">&quot;retry_connect&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
@@ -1517,6 +1531,10 @@
     <span class="s2">&quot;cookie_jar&quot;</span><span class="p">:</span> <span class="n">DEFAULT_COOKIE_JAR_FILE</span><span class="p">,</span>
     <span class="s2">&quot;max_request_size&quot;</span><span class="p">:</span> <span class="n">DEFAULT_MAX_REQUEST_SIZE</span><span class="p">,</span>
     <span class="s2">&quot;max_chunk_limit&quot;</span><span class="p">:</span> <span class="n">DEFAULT_MAX_CHUNK_LIMIT</span><span class="p">,</span>
+    <span class="c1"># Send chunked upload bodies as streams, so the connect timeout bounds each block sent rather than the whole chunk.</span>
+    <span class="c1"># Set to False to send each chunk as a single bytes object (the previous behavior), e.g. for maximum throughput</span>
+    <span class="c1"># on fast, reliable links with urllib3 1.26, where streamed bodies are sent in small (8KB) blocks.</span>
+    <span class="s2">&quot;stream_chunked_uploads&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
     <span class="s2">&quot;bypass_cert_verify_host_list&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;localhost&quot;</span><span class="p">]</span>
 <span class="p">}</span>
 <span class="n">OAUTH2_SCOPES_KEY</span> <span class="o">=</span> <span class="s2">&quot;oauth2_scopes&quot;</span>
@@ -1651,7 +1669,21 @@
             <span class="n">timeout</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;timeout&quot;</span><span class="p">]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">timeout</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">timeout</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">timeout</span>
             <span class="k">del</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;timeout&quot;</span><span class="p">]</span>
+        <span class="c1"># must be set before HTTPAdapter.__init__, which calls init_poolmanager</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocksize</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;blocksize&quot;</span><span class="p">,</span> <span class="n">DEFAULT_SEND_BLOCKSIZE</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_add_blocksize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool_kwargs</span><span class="p">):</span>
+        <span class="n">blocksize</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;blocksize&quot;</span><span class="p">,</span> <span class="n">DEFAULT_SEND_BLOCKSIZE</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">blocksize</span> <span class="ow">and</span> <span class="n">URLLIB3_SUPPORTS_BLOCKSIZE</span><span class="p">:</span>
+            <span class="n">pool_kwargs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;blocksize&quot;</span><span class="p">,</span> <span class="n">blocksize</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">pool_kwargs</span>
+
+<div class="viewcode-block" id="TimeoutHTTPAdapter.init_poolmanager"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.TimeoutHTTPAdapter.init_poolmanager">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">init_poolmanager</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">pool_kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">init_poolmanager</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_add_blocksize</span><span class="p">(</span><span class="n">pool_kwargs</span><span class="p">))</span></div>
+
+<div class="viewcode-block" id="TimeoutHTTPAdapter.proxy_manager_for"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.TimeoutHTTPAdapter.proxy_manager_for">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">proxy_manager_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">proxy</span><span class="p">,</span> <span class="o">**</span><span class="n">proxy_kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">proxy_manager_for</span><span class="p">(</span><span class="n">proxy</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_add_blocksize</span><span class="p">(</span><span class="n">proxy_kwargs</span><span class="p">))</span></div>
 
 <div class="viewcode-block" id="TimeoutHTTPAdapter.send"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.TimeoutHTTPAdapter.send">[docs]</a>    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
         <span class="n">timeout</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;timeout&quot;</span><span class="p">)</span>
@@ -1744,6 +1776,125 @@
         <span class="n">cf</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">credential_data</span><span class="p">)</span>
         <span class="n">cf</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
         <span class="n">os</span><span class="o">.</span><span class="n">fsync</span><span class="p">(</span><span class="n">cf</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lock_waiting</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">timeout</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;An exclusive portalocker lock that waits up to timeout seconds for another holder.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">portalocker</span><span class="o">.</span><span class="n">Lock</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">check_interval</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">fail_when_locked</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                            <span class="n">flags</span><span class="o">=</span><span class="n">portalocker</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="n">portalocker</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="update_credential"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.update_credential">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">update_credential</span><span class="p">(</span><span class="n">update</span><span class="p">,</span> <span class="n">credential_file</span><span class="o">=</span><span class="n">DEFAULT_CREDENTIAL_FILE</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Read-modify-write the credential file under one exclusive lock, so that two writers (a</span>
+<span class="sd">    login and a service-login for different hosts, say) cannot lose each other&#39;s change.</span>
+
+<span class="sd">    update(credential) changes the parsed credential dict in place, or raises to leave the file</span>
+<span class="sd">    as it was. The lock is on the credential file itself and the file is rewritten in place, as</span>
+<span class="sd">    write_credential() and every earlier deriva-py do, so they all exclude each other. Returns</span>
+<span class="sd">    the credential as written.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">credential_file</span> <span class="o">=</span> <span class="n">credential_file</span> <span class="ow">or</span> <span class="n">DEFAULT_CREDENTIAL_FILE</span>
+    <span class="n">make_dirs</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">credential_file</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o750</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">credential_file</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">credential_file</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDWR</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_EXCL</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+            <span class="k">pass</span>
+    <span class="k">with</span> <span class="n">_lock_waiting</span><span class="p">(</span><span class="n">credential_file</span><span class="p">,</span> <span class="s1">&#39;r+&#39;</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span> <span class="k">as</span> <span class="n">cf</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">cf</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="n">credential</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">object_pairs_hook</span><span class="o">=</span><span class="n">OrderedDict</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="n">OrderedDict</span><span class="p">()</span>
+        <span class="n">update</span><span class="p">(</span><span class="n">credential</span><span class="p">)</span>
+        <span class="n">cf</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">cf</span><span class="o">.</span><span class="n">truncate</span><span class="p">()</span>
+        <span class="n">cf</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">credential</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+        <span class="n">cf</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">fsync</span><span class="p">(</span><span class="n">cf</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">credential_file</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">credential</span></div>
+
+
+<div class="viewcode-block" id="read_client_credentials"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.read_client_credentials">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">read_client_credentials</span><span class="p">(</span><span class="n">client_credentials_file</span><span class="o">=</span><span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The hosts of a client-credentials file, {&quot;version&quot;: 1, &quot;hosts&quot;: {host: entry}}: the</span>
+<span class="sd">    configuration of robots that mint and renew their own tokens (see</span>
+<span class="sd">    credenza_auth_utils.CredenzaClientCredentialsAuth). It is kept apart from the tokens in the</span>
+<span class="sd">    credential file, which older tools rewrite whole. A missing file has no hosts; a file of</span>
+<span class="sd">    another version raises ValueError rather than being misread.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">client_credentials_file</span> <span class="o">=</span> <span class="n">client_credentials_file</span> <span class="ow">or</span> <span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">client_credentials_file</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s1">&#39;utf-8&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">cf</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">cf</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">OrderedDict</span><span class="p">()</span>
+    <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">object_pairs_hook</span><span class="o">=</span><span class="n">OrderedDict</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="n">_client_credentials_hosts</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">client_credentials_file</span><span class="p">)</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_client_credentials_hosts</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">client_credentials_file</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">doc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">OrderedDict</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;version&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">CLIENT_CREDENTIALS_FILE_VERSION</span><span class="p">:</span>
+        <span class="n">version</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;version&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The client-credentials file </span><span class="si">%s</span><span class="s2"> has version </span><span class="si">%r</span><span class="s2">; this deriva-py reads version </span><span class="si">%d</span><span class="s2">.&quot;</span> <span class="o">%</span>
+                         <span class="p">(</span><span class="n">client_credentials_file</span><span class="p">,</span> <span class="n">version</span><span class="p">,</span> <span class="n">CLIENT_CREDENTIALS_FILE_VERSION</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;hosts&quot;</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The client-credentials file </span><span class="si">%s</span><span class="s2"> has no hosts object.&quot;</span> <span class="o">%</span> <span class="n">client_credentials_file</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">doc</span><span class="p">[</span><span class="s2">&quot;hosts&quot;</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="update_client_credentials"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.update_client_credentials">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">update_client_credentials</span><span class="p">(</span><span class="n">update</span><span class="p">,</span> <span class="n">client_credentials_file</span><span class="o">=</span><span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Read-modify-write a client-credentials file: update(hosts) changes the hosts dict in place.</span>
+
+<span class="sd">    Writers hold an exclusive lock on the sidecar &lt;file&gt;.lock for the whole read-modify-write</span>
+<span class="sd">    (credenza-manage takes the same lock: portalocker&#39;s POSIX lock is fcntl.flock), and replace</span>
+<span class="sd">    the file atomically with a mode 0600 copy, so a reader never sees it half written and a</span>
+<span class="sd">    crash cannot truncate a robot&#39;s secret. Keys this code does not know are kept.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">client_credentials_file</span> <span class="ow">or</span> <span class="n">DEFAULT_CLIENT_CREDENTIALS_FILE</span><span class="p">)</span>
+    <span class="n">directory</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">make_dirs</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">_lock_waiting</span><span class="p">(</span><span class="n">path</span> <span class="o">+</span> <span class="s1">&#39;.lock&#39;</span><span class="p">,</span> <span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="n">timeout</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s1">&#39;utf-8&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">cf</span><span class="p">:</span>
+                <span class="n">text</span> <span class="o">=</span> <span class="n">cf</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">object_pairs_hook</span><span class="o">=</span><span class="n">OrderedDict</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="n">OrderedDict</span><span class="p">()</span>
+        <span class="n">hosts</span> <span class="o">=</span> <span class="n">_client_credentials_hosts</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">doc</span><span class="p">:</span>
+            <span class="n">doc</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">([(</span><span class="s2">&quot;version&quot;</span><span class="p">,</span> <span class="n">CLIENT_CREDENTIALS_FILE_VERSION</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;hosts&quot;</span><span class="p">,</span> <span class="n">hosts</span><span class="p">)])</span>
+        <span class="n">update</span><span class="p">(</span><span class="n">hosts</span><span class="p">)</span>
+        <span class="n">replace_private_file</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="replace_private_file"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.replace_private_file">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">replace_private_file</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">attempts</span><span class="o">=</span><span class="mi">20</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Atomically replace a file holding secrets with text, mode 0600 from the start. On Windows a</span>
+<span class="sd">    replace fails while another process has the file open (a reader), so it is retried briefly.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">directory</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">fd</span><span class="p">,</span> <span class="n">tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">directory</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">&quot;.tmp&quot;</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">&quot;w&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">fsync</span><span class="p">(</span><span class="n">fh</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">attempts</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+                <span class="k">break</span>
+            <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">platform</span><span class="o">.</span><span class="n">system</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">&quot;Windows&quot;</span> <span class="ow">or</span> <span class="n">attempt</span> <span class="o">==</span> <span class="n">attempts</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="k">raise</span>
+                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.05</span><span class="p">)</span>
+        <span class="n">tmp</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">tmp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">tmp</span><span class="p">):</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="read_credential"><a class="viewcode-back" href="../../../../deriva-py/api/deriva.core.utils.html#deriva.core.read_credential">[docs]</a><span class="k">def</span><span class="w"> </span><span class="nf">read_credential</span><span class="p">(</span><span class="n">credential_file</span><span class="o">=</span><span class="n">DEFAULT_CREDENTIAL_FILE</span><span class="p">,</span> <span class="n">create_default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">DEFAULT_CREDENTIAL</span><span class="p">):</span>

@@ -1465,273 +1465,131 @@
              
   <section id="unit-testing">
 <h1>Unit Testing<a class="headerlink" href="#unit-testing" title="Permalink to this heading"></a></h1>
+<p>The unit tests run with <a class="reference external" href="https://vitest.dev/">Vitest</a> in Node against a real ERMrest server. Before the specs run, the global setup creates one catalog; each spec imports its schemas into it and runs its test cases against the built <code class="docutils literal notranslate"><span class="pre">dist/ermrest.js</span></code>. The catalog is deleted at the end, including when you stop the run with Ctrl+C.</p>
+<p>This page covers running the tests. To write them, see <a class="reference internal" href="unit-test-writing.html"><span class="std std-doc">Writing unit tests</span></a>.</p>
+<section id="table-of-contents">
+<h2>Table of contents<a class="headerlink" href="#table-of-contents" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="#setup"><span class="std std-ref">Setup</span></a></p></li>
+<li><p><a class="reference internal" href="#running-tests"><span class="std std-ref">Running tests</span></a></p></li>
+<li><p><a class="reference internal" href="#what-a-run-does"><span class="std std-ref">What a run does</span></a></p></li>
+<li><p><a class="reference internal" href="#output"><span class="std std-ref">Output</span></a></p></li>
+<li><p><a class="reference internal" href="#file-structure"><span class="std std-ref">File structure</span></a></p></li>
+<li><p><a class="reference internal" href="#ci"><span class="std std-ref">CI</span></a></p></li>
+<li><p><a class="reference internal" href="#debugging"><span class="std std-ref">Debugging</span></a></p></li>
+</ul>
+</section>
 <section id="setup">
 <h2>Setup<a class="headerlink" href="#setup" title="Permalink to this heading"></a></h2>
-<ul>
-<li><p>The test framework uses <a class="reference external" href="http://jasmine.github.io/2.4/introduction.html">Jasmine</a> to write and run the test-cases.</p></li>
-<li><p>It also depends on <a class="reference external" href="https://www.npmjs.com/package/ermrest-data-utils">ermrest-data-utils</a> package to import and delete data for test-cases.</p></li>
-<li><p>To start, first you need to install all test dependencies. Run following command</p>
+<ol class="arabic">
+<li><p>Install the test dependencies and build the library. The tests load <code class="docutils literal notranslate"><span class="pre">dist/ermrest.js</span></code>, so rebuild after changing <code class="docutils literal notranslate"><span class="pre">src</span></code>. Use <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">dist-wo-deps</span></code> here, since <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">dist</span></code> reinstalls the dependencies first.</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>deps-test
+make<span class="w"> </span>dist-wo-deps
 </pre></div>
 </div>
 </li>
-</ul>
-</section>
-<section id="terminology">
-<h2>Terminology<a class="headerlink" href="#terminology" title="Permalink to this heading"></a></h2>
-<ul class="simple">
-<li><p>Test Spec: Another name for <a class="reference external" href="https://en.wikipedia.org/wiki/Test_suite">Test Suite</a>. In jasmine terminology, test spec is a <code class="docutils literal notranslate"><span class="pre">describe</span></code> that can contains hierarchy of <code class="docutils literal notranslate"><span class="pre">describe</span></code> and multiple <code class="docutils literal notranslate"><span class="pre">it</span></code>.</p></li>
-<li><p><a class="reference external" href="https://en.wikipedia.org/wiki/Test_case">Test Case</a>: The small unit tests. In definition each test spec contains several test cases. In jasmine terminology, test case can be several<code class="docutils literal notranslate"><span class="pre">it</span></code>, or a <code class="docutils literal notranslate"><span class="pre">describe</span></code> that contains several <code class="docutils literal notranslate"><span class="pre">it</span></code>.</p></li>
-<li><p>Schema: The exact schema that we have in ermrest. It contains the definition of all tables. You can find some example of schema documents [here].</p></li>
-</ul>
-</section>
-</section>
-<section id="file-structure">
-<h1>File Structure<a class="headerlink" href="#file-structure" title="Permalink to this heading"></a></h1>
-<p>All files that are related to automated testing can be found under <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/tree/testframework_changes/test"><code class="docutils literal notranslate"><span class="pre">test</span></code></a> folder. UPPER CASE are actual developer-defined names while lower cases are literal values and should not be changed. You can have multiple of these UPPER CASE files and folders.</p>
-<p><strong>Please exactly follow this file structure.</strong></p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>test/
-|-- specs
-|   |-- SPEC_NAME
-|   |   |-- conf
-|   |   |   |-- SCHEMA_NAME
-|   |   |   |   |-- data                # Data
-|   |   |   |   |   `-- TABLE_NAME.json
-|   |   |   |   `-- schema.json         # Schema Definition
-|   |   |   `-- SCHEMA_NAME.conf.json   # schema configuration files
-|   |   |-- tests                       # All the possible test cases for a spec should be in this folder
-|   |   |   |-- 01.TEST_NAME1.js
-|   |   |   `-- 02.TEST_NAME2.js
-|   |   `-- spec.js                     # include configuration and tests to be run here
-|-- support
-|   `-- jasmine.json                    # change spec_files to include your spec
-|-- utils
-|   `-- ermrest-init.js
-`-- jasmine-runner.js                   # run this file with node, to run all test specs
-</pre></div>
-</div>
-<section id="how-to-write-tests">
-<h2>How to write Tests<a class="headerlink" href="#how-to-write-tests" title="Permalink to this heading"></a></h2>
-<p>To write a new test case, use following instructions.</p>
-<section id="configuration">
-<h3>1. Configuration<a class="headerlink" href="#configuration" title="Permalink to this heading"></a></h3>
-<p>You need to create a schema and data that will be used in your test cases. Use <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/specs/sample/conf/product.conf.json">this</a> sample to setup your schema and data. Use the <a class="reference internal" href="#file-structure"><span class="std std-ref">File Structure</span></a> to create the appropriate conf folder. <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/tree/master/test/specs/sample/conf">Here</a> is a sample conf folder and here is list of available options in <code class="docutils literal notranslate"><span class="pre">SCHEMA_NAME.conf.js</span></code>:</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">  </span><span class="s2">&quot;catalog&quot;</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">//&quot;id&quot;: 1  //existing id of a catalog</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="w">  </span><span class="s2">&quot;schema&quot;</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="s2">&quot;name&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;product&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="s2">&quot;createNew&quot;</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// change this to false to avoid creating new schema</span>
-<span class="w">    </span><span class="s2">&quot;path&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;schema/product.json&quot;</span><span class="w"> </span><span class="c1">// path of the schema json file in the current working directory folder</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="w">  </span><span class="s2">&quot;tables&quot;</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="s2">&quot;createNew&quot;</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// Mention this to be true to allow creating new tables</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="w">  </span><span class="s2">&quot;entities&quot;</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="s2">&quot;createNew&quot;</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// Mention this to be true to allow creating new entities</span>
-<span class="w">    </span><span class="s2">&quot;path&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;data/product&quot;</span><span class="p">,</span><span class="w"> </span><span class="c1">// This is the path from where the json for the entities will be picked for import</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-<p>Things to consider while creating schema:</p>
-<ul class="simple">
-<li><p>Cover as much different scenarios as possible.</p></li>
-<li><p>Keep your schema as simple as possible.</p></li>
-<li><p>Use names that describe the situation you are trying to recreate. For instance if you are testing the annotations and you want to create a table with annotation ‘x’ just name the table <code class="docutils literal notranslate"><span class="pre">table_with_x</span></code>. This way we can easily look at the schema and understand which cases are covered in that schema.</p></li>
-<li><p>If your test case is related to one of the currently implemented test specs,</p>
-<ul>
-<li><p>If they can share the same schema, you can modify its schema to cover your case too and add your test case to the corresponding test spec (Instead of creating a new configuration and test spec).</p></li>
-<li><p>Although it’s preferable to not modify other schemas and create your very own schema that covers some specific test cases.</p></li>
-</ul>
-</li>
-</ul>
-<p><strong>NOTE</strong> : If your test spec is data-independent, i.e. it doesn’t depends on any data to be imported, you can simply ignore above configuration rules and don’t create the <code class="docutils literal notranslate"><span class="pre">conf</span></code> folder.</p>
-</section>
-<section id="test-spec">
-<h3>2. Test Spec<a class="headerlink" href="#test-spec" title="Permalink to this heading"></a></h3>
-<p>Now that you have your sample data, you can go ahead and create your unit tests. Create a <code class="docutils literal notranslate"><span class="pre">spec.js</span></code> file in the spec folder that you created using the following template. Take a look at <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/specs/sample/spec.js">this</a> example.</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="nx">require</span><span class="p">(</span><span class="s1">&#39;./../../utils/starter.spec.js&#39;</span><span class="p">).</span><span class="nx">runTests</span><span class="p">({</span>
-<span class="w">    </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;In SPEC_NAME spec, &#39;</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">testCases</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">        </span><span class="s2">&quot;/SPEC_NAME/tests/01.TEST_NAME1.js&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="s2">&quot;/SPEC_NAME/tests/02.TEST_NAME2.js&quot;</span>
-<span class="w">    </span><span class="p">],</span>
-<span class="w">    </span><span class="nx">schemaConfigurations</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">        </span><span class="s2">&quot;/SPEC_NAME/conf/SCHEMA_NAME.conf.json&quot;</span><span class="w"> </span><span class="c1">// Pass this as an empty array if you don&#39;t have any conf</span>
-<span class="w">    </span><span class="p">]</span>
-<span class="p">});</span>
-</pre></div>
-</div>
-<p>Once you’re done creating <code class="docutils literal notranslate"><span class="pre">spec.js</span></code> file, you can start adding your test files to the <strong>tests</strong> folder. These files will contain the actual <code class="docutils literal notranslate"><span class="pre">it's</span></code> and <code class="docutils literal notranslate"><span class="pre">describe's</span></code>. For reference you can take a look at <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/specs/sample/tests/01.sample.js">this</a></p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="nx">exports</span><span class="p">.</span><span class="nx">execute</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-
-<span class="w">    </span><span class="nx">describe</span><span class="p">(</span><span class="s1">&#39;For determining server, &#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">server</span><span class="p">,</span><span class="w"> </span><span class="nx">ermRest</span><span class="p">,</span><span class="w"> </span><span class="nx">catalogId</span><span class="p">,</span><span class="w"> </span><span class="nx">schemaName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;product&quot;</span><span class="p">;</span>
-
-<span class="w">        </span><span class="nx">beforeAll</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nx">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">options</span><span class="p">.</span><span class="nx">server</span><span class="p">;</span>
-<span class="w">            </span><span class="nx">catalogId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">options</span><span class="p">.</span><span class="nx">catalogId</span>
-<span class="w">        </span><span class="p">});</span>
-
-<span class="w">        </span><span class="c1">// Test Cases:</span>
-<span class="w">        </span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;should introspect catalog&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nx">expect</span><span class="p">(</span><span class="nx">server</span><span class="p">.</span><span class="nx">catalogs</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;catalogs undefined&quot;</span><span class="p">);</span>
-<span class="w">            </span><span class="nx">expect</span><span class="p">(</span><span class="nx">server</span><span class="p">.</span><span class="nx">catalogs</span><span class="p">.</span><span class="nx">get</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;catalogs.get undefined&quot;</span><span class="p">);</span>
-<span class="w">            </span><span class="nx">server</span><span class="p">.</span><span class="nx">catalogs</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">catalogId</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="p">(</span><span class="nx">response</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">                </span><span class="nx">catalog</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">response</span><span class="p">;</span>
-<span class="w">                </span><span class="nx">expect</span><span class="p">(</span><span class="nx">catalog</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;catalog undefined&quot;</span><span class="p">);</span>
-<span class="w">                </span><span class="nx">expect</span><span class="p">(</span><span class="nx">catalog</span><span class="p">.</span><span class="nx">schemas</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;schemas undefined&quot;</span><span class="p">);</span>
-<span class="w">                </span><span class="nx">expect</span><span class="p">(</span><span class="nx">catalog</span><span class="p">.</span><span class="nx">schemas</span><span class="p">.</span><span class="nx">get</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;schemas.get undefined&quot;</span><span class="p">);</span>
-<span class="w">                </span><span class="nx">schema</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">catalog</span><span class="p">.</span><span class="nx">schemas</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">schemaName</span><span class="p">);</span>
-<span class="w">                </span><span class="nx">done</span><span class="p">();</span>
-<span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">                </span><span class="nx">done</span><span class="p">.</span><span class="nx">fail</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
-<span class="w">            </span><span class="p">});</span>
-<span class="w">        </span><span class="p">});</span>
-
-<span class="w">        </span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;Should have schema name&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nx">expect</span><span class="p">(</span><span class="nx">schema</span><span class="p">).</span><span class="nx">toBeDefined</span><span class="p">(</span><span class="s2">&quot;schema undefined&quot;</span><span class="p">);</span>
-<span class="w">            </span><span class="nx">expect</span><span class="p">(</span><span class="nx">schema</span><span class="p">.</span><span class="nx">name</span><span class="p">).</span><span class="nx">toBe</span><span class="p">(</span><span class="nx">schemaName</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;schema name missmatch&quot;</span><span class="p">);</span>
-<span class="w">        </span><span class="p">});</span>
-
-<span class="w">        </span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;should have catalog id&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nx">expect</span><span class="p">(</span><span class="nx">catalog</span><span class="p">.</span><span class="nx">id</span><span class="p">).</span><span class="nx">toBe</span><span class="p">(</span><span class="nx">catalogId</span><span class="p">);</span>
-<span class="w">        </span><span class="p">});</span>
-<span class="w">    </span><span class="p">});</span>
-<span class="p">};</span>
-</pre></div>
-</div>
-<p>Once your suite creates the catalog, you will find its <strong>id</strong> in <code class="docutils literal notranslate"><span class="pre">process.env.DEFAULT_CATALOG</span></code>. This can be accessed across any file and you should avoid changing it.</p>
-<p><code class="docutils literal notranslate"><span class="pre">options</span></code> is another object, in which you will find all useful variables and objects sent by the <code class="docutils literal notranslate"><span class="pre">spec.js</span></code>. But it will be only populated once your tests start running, i.e. the values will be accessible in <code class="docutils literal notranslate"><span class="pre">it's</span></code>, <code class="docutils literal notranslate"><span class="pre">beforeAll</span></code> and <code class="docutils literal notranslate"><span class="pre">afterAll</span></code> blocks only.</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="nx">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">   </span><span class="nx">server</span><span class="o">:</span><span class="w">      </span><span class="c1">// ERMrest server,</span>
-<span class="w">   </span><span class="nx">importUtils</span><span class="o">:</span><span class="w"> </span><span class="c1">// ermrest-import reference,</span>
-<span class="w">   </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="c1">// description of this spec,</span>
-<span class="w">   </span><span class="nx">schemaConfs</span><span class="o">:</span><span class="w"> </span><span class="c1">// all filepaths of schema configurations used in this spec,</span>
-<span class="w">   </span><span class="nx">ermRest</span><span class="o">:</span><span class="w">     </span><span class="c1">// reference to ERMrest object,</span>
-<span class="w">   </span><span class="nx">url</span><span class="o">:</span><span class="w">         </span><span class="c1">// ermRest url,</span>
-<span class="w">   </span><span class="nx">authCookie</span><span class="o">:</span><span class="w">  </span><span class="c1">// authn includes.authCookie</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-<p><strong>Don’t forget to add your spec to <code class="docutils literal notranslate"><span class="pre">spec_files</span></code> in <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/support/jasmine.json"><code class="docutils literal notranslate"><span class="pre">support/jasmin.json</span></code></a>.</strong></p>
-<p>Notes:</p>
-<ul>
-<li><p>Separate specific test cases into different <code class="docutils literal notranslate"><span class="pre">it</span></code> functions.</p></li>
-<li><p>If you have multiple <code class="docutils literal notranslate"><span class="pre">expect</span></code> in your <code class="docutils literal notranslate"><span class="pre">it</span></code>, make sure they have their own error message.</p></li>
-<li><p>Avoid using too generic or too specific descriptions for test cases.</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;schema should use heuristics&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="p">(){});</span><span class="w"> </span><span class="c1">//too generic</span>
-<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;`schema_with_underline` displayname should be `schema with underline` because it has only `underline_space` in its `tag:misd.isi.edu,2015:display` annotation.&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="p">(){});</span><span class="w"> </span><span class="c1">//too specific</span>
-<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;schema should use name styles (`underline_space`, `title_case`) that are defined in its display annotations.&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="p">(){});</span><span class="w"> </span><span class="c1">//✓</span>
-</pre></div>
-</div>
-</li>
-<li><p>If your test case is not asynchronous,</p>
-<ul class="simple">
-<li><p>You don’t need to specify <code class="docutils literal notranslate"><span class="pre">done</span></code> as the parameter of your callback in <code class="docutils literal notranslate"><span class="pre">it</span></code>. Leave it blank like <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/specs/sample/tests/01.sample.js#L29,L32">this</a> function.</p></li>
-</ul>
-</li>
-<li><p>If your test case is asynchronous,</p>
-<ul class="simple">
-<li><p>You have to put <code class="docutils literal notranslate"><span class="pre">done</span></code> as a parameter.  Don’t forget to call the <code class="docutils literal notranslate"><span class="pre">done()</span></code> function at the end of your test case. You can also call <code class="docutils literal notranslate"><span class="pre">done.fail()</span></code> to avoid other test cases from running. Take a look at <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/specs/sample/tests/01.sample.js#L13,L27">this</a> example.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">done</span></code> is used to specify that all asynchronous calls in this test case have completed and the text test with <code class="docutils literal notranslate"><span class="pre">done</span></code> defined as a parameter will be started.</p></li>
-<li><p>At the end of an asynchronous callback or set of chained callbacks, a <code class="docutils literal notranslate"><span class="pre">.catch(function</span> <span class="pre">(error)</span> <span class="pre">{...})</span></code> should be defined. This prevents the callback from swallowing up any jasmine errors.</p></li>
-</ul>
-</li>
-<li><p>You can use <code class="docutils literal notranslate"><span class="pre">toHaveSameItems</span></code> matcher to compare arrays.</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="nx">expect</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="mf">2</span><span class="p">,</span><span class="mf">3</span><span class="p">]).</span><span class="nx">toHaveSameItems</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="mf">3</span><span class="p">,</span><span class="mf">2</span><span class="p">],</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w">   </span><span class="c1">// match arrays without ordering</span>
-</pre></div>
-</div>
-</li>
-</ul>
-<p>expect([1,2,3]).toHaveSameItems([1,2,3]);            // match arrays with ordering</p>
-<p>// Match array of objects without ordering
-expect([schema, catalog, 213]).toHaveSameItems([schema, 213, catalog], true);</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>- You can use `toBeAnyOf` matcher to test whether the value is any of the expected values.
-
-```javascript
-expect(1).toBeAnyOf([2,1]); // the expected value must be an array
-expect([&quot;Value&quot;]).toBeyAnyOf([[&quot;Value&quot;], [&quot;Not the Value&quot;]]);
-</pre></div>
-</div>
-<ul class="simple">
-<li><p>If you think that the existing matchers are not enough. You can add your new matcher in <a class="reference external" href="https://github.com/informatics-isi-edu/ermrestjs/blob/master/test/utils/jasmine-matchers.js"><code class="docutils literal notranslate"><span class="pre">jasmine-matcher.js</span></code></a>.</p></li>
-<li><p>You can find more info about how to write unit tests with jasmine in <a class="reference external" href="http://jasmine.github.io/edge/introduction.html">its documentation page</a>.</p></li>
-</ul>
-</section>
-</section>
-<section id="how-to-run-tests">
-<h2>How To Run Tests<a class="headerlink" href="#how-to-run-tests" title="Permalink to this heading"></a></h2>
-<p>Before running the test cases you need to set <code class="docutils literal notranslate"><span class="pre">ERMREST_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">AUTH_COOKIE</span></code>, and <code class="docutils literal notranslate"><span class="pre">RESTRICTED_AUTH_COOKIE</span></code>  environment variables.</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">ERMREST_URL</span><span class="o">=</span>YOUR_ERMREST_URL
-<span class="nb">export</span><span class="w"> </span><span class="nv">AUTH_COOKIE</span><span class="o">=</span>YOUR_WEBAUTHN_COOKIE
-<span class="nb">export</span><span class="w"> </span><span class="nv">RESTRICTED_AUTH_COOKIE</span><span class="o">=</span>YOUR_SECOND_USER_WEBAUTHN_COOKIE
-</pre></div>
-</div>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">ERMREST_URL</span></code>: the URL to the ERMrest service on a (possibly, remote) host.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">AUTH_COOKIE</span></code>: a primary user cookie valid to the (possibly, remote) host running the ERMrest service.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">RESTRICTED_AUTH_COOKIE</span></code>: a secondary user cookie valid to the (possibly, remote) host running the ERMrest service.</p></li>
-</ul>
-<p>The build needs to be generated for the tests to work, which means running the following commands to execute the test cases.</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>dist
-make<span class="w"> </span>deploy
-make<span class="w"> </span><span class="nb">test</span>
-</pre></div>
-</div>
-<p>or</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>dist
-make<span class="w"> </span>deploy
-node<span class="w"> </span>test/jasmine-runner.js
-</pre></div>
-</div>
-<section id="how-to-get-your-auth-cookie">
-<h3>How To Get Your AUTH_COOKIE<a class="headerlink" href="#how-to-get-your-auth-cookie" title="Permalink to this heading"></a></h3>
-<ol class="arabic simple">
-<li><p>Open up <a class="reference external" href="https://dev.derivacloud.org/">https://dev.derivacloud.org/</a> website.</p></li>
-<li><p>Login. The account that you are using must have delete and create access. We use this cookie to create and delete catalogs.</p></li>
-<li><p>Open the Developer tools in your browser.</p></li>
-<li><p>Go to the console section and write <code class="docutils literal notranslate"><span class="pre">$.cookie(&quot;webauthn&quot;)</span></code>.</p></li>
-<li><p>voilà! 😆</p></li>
-</ol>
-</section>
-<section id="sample-enviroment-variables">
-<h3>Sample Enviroment Variables<a class="headerlink" href="#sample-enviroment-variables" title="Permalink to this heading"></a></h3>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">ERMREST_URL</span><span class="o">=</span><span class="s2">&quot;https://dev.derivacloud.org/ermrest&quot;</span><span class="w"> </span><span class="c1"># No trailing `/`</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">AUTH_COOKIE</span><span class="o">=</span><span class="s2">&quot;webauthn=PutYourCookieHere;&quot;</span><span class="p">;</span><span class="w"> </span><span class="c1"># You have to put `webauthn=` at the beginging and `;` at the end.</span>
+<li><p>Set the environment variables:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">ERMREST_URL</span><span class="o">=</span><span class="s2">&quot;https://dev.derivacloud.org/ermrest&quot;</span><span class="w">  </span><span class="c1"># no trailing /</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">AUTH_COOKIE</span><span class="o">=</span><span class="s2">&quot;webauthn=PutYourCookieHere;&quot;</span><span class="w">           </span><span class="c1"># webauthn= at the start and ; at the end</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">RESTRICTED_AUTH_COOKIE</span><span class="o">=</span><span class="s2">&quot;webauthn=AnotherCookie;&quot;</span>
 </pre></div>
 </div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ERMREST_URL</span></code>: the ERMrest service the tests run against.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AUTH_COOKIE</span></code>: a user that can create and delete catalogs.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">RESTRICTED_AUTH_COOKIE</span></code>: a second user, used by the ACL tests.</p></li>
+</ul>
+<p>To get a cookie, log in to the deployment (e.g. https://dev.derivacloud.org/), open the browser developer tools, and copy the value of the <code class="docutils literal notranslate"><span class="pre">webauthn</span></code> cookie.</p>
+</li>
+</ol>
 </section>
+<section id="running-tests">
+<h2>Running tests<a class="headerlink" href="#running-tests" title="Permalink to this heading"></a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span><span class="nb">test</span><span class="w">                                       </span><span class="c1"># all specs</span>
+make<span class="w"> </span>test-single<span class="w">                                </span><span class="c1"># only test/support/single.spec.ts</span>
+npx<span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>test/specs/reference/spec.ts<span class="w">     </span><span class="c1"># one spec</span>
+npx<span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>test/specs/reference/spec.ts<span class="w"> </span>-t<span class="w"> </span><span class="s2">&quot;search&quot;</span>
+npx<span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>setup<span class="w">                  </span><span class="c1"># tests of the test setup, no server needed</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test-single</span></code>: copy <code class="docutils literal notranslate"><span class="pre">test/support/single.spec.ts.sample</span></code> to <code class="docutils literal notranslate"><span class="pre">test/support/single.spec.ts</span></code> (gitignored) and list the test cases and schema configurations you want. It’s the fastest way to run a few test files, since only their schemas are imported.</p></li>
+<li><p>One spec: pass its path. A bare name like <code class="docutils literal notranslate"><span class="pre">reference</span></code> matches file paths by substring, so it would also run <code class="docutils literal notranslate"><span class="pre">ag_reference</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">-t</span></code> filters tests by a regular expression on their full name, including the <code class="docutils literal notranslate"><span class="pre">describe</span></code> names. The spec’s whole setup still runs, and a test that depends on an earlier test in the same <code class="docutils literal notranslate"><span class="pre">describe</span></code> can fail if that test is filtered out. Filtering on a <code class="docutils literal notranslate"><span class="pre">describe</span></code> name keeps the block together.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">npx</span> <span class="pre">vitest</span></code> without <code class="docutils literal notranslate"><span class="pre">run</span></code> also runs once, since watch mode is off (a rerun would import the schemas again into the same catalog).</p></li>
+</ul>
+</section>
+<section id="what-a-run-does">
+<h2>What a run does<a class="headerlink" href="#what-a-run-does" title="Permalink to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>The global setup (<code class="docutils literal notranslate"><span class="pre">test/setup/global-setup.ts</span></code>) checks the environment variables, creates the catalog, and sets <code class="docutils literal notranslate"><span class="pre">process.env.DEFAULT_CATALOG</span></code>. On CI it first logs in the test users.</p></li>
+<li><p>The spec files run one at a time, in the order of <code class="docutils literal notranslate"><span class="pre">SPEC_ORDER</span></code> in <code class="docutils literal notranslate"><span class="pre">vitest.config.mts</span></code>. Each spec file gets its own worker, so module state doesn’t carry over between specs.</p></li>
+<li><p>Each <code class="docutils literal notranslate"><span class="pre">spec.ts</span></code> calls <code class="docutils literal notranslate"><span class="pre">runSpec</span></code> (<code class="docutils literal notranslate"><span class="pre">test/utils/run-spec.ts</span></code>). Its <code class="docutils literal notranslate"><span class="pre">beforeAll</span></code> imports the spec’s schemas, reads the catalog and the session, and then the test cases run in order.</p></li>
+<li><p>The teardown deletes the catalog. Ctrl+C deletes it too, even when pressed twice.</p></li>
+</ol>
+<p>The <code class="docutils literal notranslate"><span class="pre">setup</span></code> project (<code class="docutils literal notranslate"><span class="pre">test/setup/**/*.test.ts</span></code>) has no global setup and doesn’t need a server. It holds the matcher parity spec, which checks our matchers against the results jasmine gave before the migration.</p>
+</section>
+<section id="output">
+<h2>Output<a class="headerlink" href="#output" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">tree</span></code> reporter prints each spec’s tests nested, once the spec is done. CI adds <code class="docutils literal notranslate"><span class="pre">github-actions</span></code> for annotations. Use <code class="docutils literal notranslate"><span class="pre">--reporter=verbose</span></code> to see each test as soon as it finishes, or <code class="docutils literal notranslate"><span class="pre">--reporter=default</span></code> for one line per spec.</p></li>
+<li><p>Console output is shown only for failing tests (<code class="docutils literal notranslate"><span class="pre">silent:</span> <span class="pre">'passed-only'</span></code>). The progress of each spec’s schema import is always shown.</p></li>
+<li><p>Cookies are replaced with <code class="docutils literal notranslate"><span class="pre">&lt;hidden&gt;</span></code> in all output, including failure messages and diffs, and axios errors are printed as one line (method, URL, status and the start of the response body) instead of the whole error object.</p></li>
+</ul>
+</section>
+<section id="file-structure">
+<h2>File structure<a class="headerlink" href="#file-structure" title="Permalink to this heading"></a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>test/
+|-- specs
+|   `-- SPEC_NAME
+|       |-- conf
+|       |   |-- SCHEMA_NAME
+|       |   |   |-- data
+|       |   |   |   `-- TABLE_NAME.json
+|       |   |   `-- schema.json
+|       |   `-- SCHEMA_NAME.conf.json   # schema configuration
+|       |-- tests
+|       |   |-- 01.TEST_NAME1.ts        # test cases
+|       |   `-- 02.TEST_NAME2.ts
+|       `-- spec.ts                     # test cases and schema configurations of this spec
+|-- setup                               # loaded by vitest.config.mts, never imported by tests
+|   |-- global-setup.ts                 # creates and deletes the catalog
+|   |-- errors.ts                       # readable axios errors, cookie redaction
+|   |-- matchers.ts                     # custom matchers and jasmine-compatible overrides
+|   |-- jasmine-to-vitest.ts            # temporary, runs the JS test cases written for jasmine
+|   |-- parity.ts                       # records results for the parity check
+|   `-- matcher-parity.test.ts
+|-- utils                               # helpers imported by specs and test cases
+|   |-- run-spec.ts
+|   |-- ermrest-init.js
+|   |-- ermrest-import.js
+|   `-- utilities.js
+|-- support
+|   `-- single.spec.ts.sample
+|-- parity                              # the parity check scripts
+`-- lint                                # checks that every test file runs and new ones are TypeScript
+</pre></div>
+</div>
+</section>
+<section id="ci">
+<h2>CI<a class="headerlink" href="#ci" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">unit-test.yml</span></code> runs on every push: a lint job (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lint</span></code>, which includes the type check of <code class="docutils literal notranslate"><span class="pre">test/</span></code>) and the tests on Node 22.12.0, 24.x and 26.x against a fresh ERMrest server.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unit-test-parity.yml</span></code> runs when the commit message contains <code class="docutils literal notranslate"><span class="pre">[parity]</span></code>, or manually. It runs the suite at the branch’s merge base and at the branch on the same server, then compares every test’s result and assertion count. It fails if either run fails or any test differs. Use it for changes that shouldn’t change what the tests do, like converting a test file to TypeScript. Locally, setting <code class="docutils literal notranslate"><span class="pre">ERMRESTJS_PARITY_OUT=&lt;dir&gt;</span></code> writes the same per-spec results.</p></li>
+</ul>
 </section>
 <section id="debugging">
 <h2>Debugging<a class="headerlink" href="#debugging" title="Permalink to this heading"></a></h2>
-<p>You can debug your specs using <a class="reference external" href="https://github.com/node-inspector/node-inspector">node inspector</a>, <a class="reference external" href="https://nodejs.org/docs/latest-v7.x/api/debugger.html#debugger_v8_inspector_integration_for_node_js">node built-in inspector</a>, or simply logging.</p>
-<section id="test-single-spec-file">
-<h3>Test Single Spec File<a class="headerlink" href="#test-single-spec-file" title="Permalink to this heading"></a></h3>
-<p>Whenever you run the <code class="docutils literal notranslate"><span class="pre">node</span> <span class="pre">jasmine-runner.js</span></code> , it picks up all the specs defined in <strong>support/jasmine.json</strong> and runs them. To avoid running all specs while development, you can run</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>node<span class="w"> </span>test/single-test-runner.js
-</pre></div>
-</div>
-<p>The <code class="docutils literal notranslate"><span class="pre">single-test-runner.js</span></code> picks and runs the <strong>support/single.spec.js</strong> file. This file is similar to any spec file, which contains the <code class="docutils literal notranslate"><span class="pre">testCases</span></code> to be run and the <code class="docutils literal notranslate"><span class="pre">schemaConfigurations</span></code> to be used. Change these parameters to execute specific test cases.</p>
-</section>
-</section>
-<section id="other-useful-information">
-<h2>Other Useful Information<a class="headerlink" href="#other-useful-information" title="Permalink to this heading"></a></h2>
-<ol class="arabic simple">
-<li><p>You might come across some test cases that are specific to CI environment or local. To enforce some test cases to just run in a specific environment, you can do the following:</p></li>
-</ol>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">CI</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="c1">// anything that is specific to CI</span>
-<span class="p">}</span>
-
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">CI</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="c1">// these test cases will only run locally and not on CI.</span>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">npx</span> <span class="pre">vitest</span> <span class="pre">run</span> <span class="pre">test/specs/comment/spec.ts</span> <span class="pre">--inspect-brk</span></code> starts the Node inspector and waits for a debugger to attach.</p></li>
+<li><p>Some tests only run locally or only on CI:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">CI</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// only runs locally</span>
 <span class="p">}</span>
 </pre></div>
 </div>
+</li>
+</ul>
 </section>
 </section>
 

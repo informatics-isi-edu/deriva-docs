@@ -4,14 +4,14 @@
   <meta charset="utf-8" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Test Idioms &mdash; DERIVA Docs current documentation</title>
+  <title>Writing Unit Tests &mdash; DERIVA Docs current documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css" />
 
   
     <link rel="shortcut icon" href="../../_static/favicon.ico"/>
-    <link rel="canonical" href="http://docs.derivacloud.org/ermrestjs/dev-docs/test-idioms.html" />
+    <link rel="canonical" href="http://docs.derivacloud.org/ermrestjs/dev-docs/unit-test-writing.html" />
   <!--[if lt IE 9]>
     <script src="../../_static/js/html5shiv.min.js"></script>
   <![endif]-->
@@ -1453,9 +1453,9 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Test Idioms</li>
+      <li class="breadcrumb-item active">Writing Unit Tests</li>
       <li class="wy-breadcrumbs-aside">
-            <a href="../../_sources/ermrestjs/dev-docs/test-idioms.md.txt" rel="nofollow"> View page source</a>
+            <a href="../../_sources/ermrestjs/dev-docs/unit-test-writing.md.txt" rel="nofollow"> View page source</a>
       </li>
   </ul>
   <hr/>
@@ -1463,76 +1463,266 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="test-idioms">
-<h1>Test Idioms<a class="headerlink" href="#test-idioms" title="Permalink to this heading"></a></h1>
-<p>In this document we try to summarize what are the best practices while writing test cases in ERMrestJS and Chaise.</p>
-<ul>
-<li><p>Try to keep your schema definitions as simple as possible. It only needs to cover the cases that you want to test. Avoid duplicating other existing schemas/tables.</p></li>
-<li><p>Don’t rely on ERMrestJS heuristics for the parts of the code that you are not testing, and define annotations. The heuristics change more regularly than the annotation won’t. For example if you are testing the presentation of record app, define your own visible-columns and visible-foreignkeys annotation.</p></li>
-<li><p>Be specific about the scenario that you are testing. If you want to test a very specific scenario, you don’t have to test all the other features. For instance, if you want to test recordset page in a specific scenario, you don’t have to test all the facet data and main data (The more general case should already be tested and should be separate from this specific test).</p></li>
-<li><p>Use names that describe the situation you are trying to recreate. For instance if you are testing the annotations and you want to create a table with annotation ‘x’ just name the table <code class="docutils literal notranslate"><span class="pre">table_w_x</span></code>. This way we can easily look at the schema and understand which cases are covered in that schema.</p></li>
-<li><p>If your test case is related to one of the currently implemented test specs,</p>
+  <section id="writing-unit-tests">
+<h1>Writing Unit Tests<a class="headerlink" href="#writing-unit-tests" title="Permalink to this heading"></a></h1>
+<p>New test cases are TypeScript and use <code class="docutils literal notranslate"><span class="pre">async</span></code>/<code class="docutils literal notranslate"><span class="pre">await</span></code>. Each spec imports its own schemas into the shared test catalog, and its test cases get everything they need (the ERMrestJS instance, the server, the catalog) through the <code class="docutils literal notranslate"><span class="pre">options</span></code> passed to <code class="docutils literal notranslate"><span class="pre">execute</span></code>. A few of our matchers are stricter than Vitest’s defaults, listed under <a class="reference internal" href="#assertions"><span class="std std-ref">Assertions</span></a>.</p>
+<p>To run the tests, see <a class="reference internal" href="unit-test.html"><span class="std std-doc">Unit testing</span></a>.</p>
+<section id="table-of-contents">
+<h2>Table of contents<a class="headerlink" href="#table-of-contents" title="Permalink to this heading"></a></h2>
 <ul class="simple">
-<li><p>If they can share the same schema, you can modify its schema to cover your case too and add your test case to the corresponding test spec (Instead of creating a new configuration and test spec).</p></li>
-<li><p>(More applicable in ERMrestJS)Although it’s preferable to not modify other schemas and create your very own schema that covers some specific test cases.</p></li>
+<li><p><a class="reference internal" href="#test-idioms"><span class="std std-ref">Test idioms</span></a></p>
+<ul>
+<li><p><a class="reference internal" href="#data-and-schema"><span class="std std-ref">Data and schema</span></a></p></li>
+<li><p><a class="reference internal" href="#adding-a-spec"><span class="std std-ref">Adding a spec</span></a></p></li>
+<li><p><a class="reference internal" href="#test-cases"><span class="std std-ref">Test cases</span></a></p></li>
+<li><p><a class="reference internal" href="#async-code"><span class="std std-ref">Async code</span></a></p></li>
+<li><p><a class="reference internal" href="#assertions"><span class="std std-ref">Assertions</span></a></p></li>
+<li><p><a class="reference internal" href="#private-members"><span class="std std-ref">Private members</span></a></p></li>
+<li><p><a class="reference internal" href="#mocking-requests"><span class="std std-ref">Mocking requests</span></a></p></li>
 </ul>
 </li>
-<li><p>If you have multiple expect in your <code class="docutils literal notranslate"><span class="pre">it</span></code>, make sure they have their own error message.</p></li>
-<li><p>Separate specific test cases into different <code class="docutils literal notranslate"><span class="pre">it</span></code> functions.</p>
+<li><p>Common issues/errors</p></li>
+<li><p><a class="reference internal" href="#legacy-javascript-test-cases-temporary"><span class="std std-ref">Legacy JavaScript test cases (temporary)</span></a></p></li>
+</ul>
+</section>
+<section id="test-idioms">
+<h2>Test idioms<a class="headerlink" href="#test-idioms" title="Permalink to this heading"></a></h2>
+<section id="data-and-schema">
+<h3>Data and schema<a class="headerlink" href="#data-and-schema" title="Permalink to this heading"></a></h3>
 <ul>
-<li><p>In E2E tests you might find some test units that are huge, previously they were written that way because of the promise chaining. But you actually can break the chain, and resume again in the next spec. To do so, you should use <code class="docutils literal notranslate"><span class="pre">done</span></code>. Use your judgement on when you should break the test into different <code class="docutils literal notranslate"><span class="pre">it</span></code>s.</p>
-<div class="highlight-javascript notranslate"><div class="highlight"><pre><span></span><span class="c1">// before breaking the chain:</span>
+<li><p>Keep your schema definitions as simple as possible. They only need to cover the cases you want to test. Avoid duplicating existing schemas or tables.</p></li>
+<li><p>Use names that describe the situation you are recreating. If you are testing annotation <code class="docutils literal notranslate"><span class="pre">x</span></code>, name the table <code class="docutils literal notranslate"><span class="pre">table_w_x</span></code>, so it’s easy to see which cases a schema covers.</p></li>
+<li><p>Don’t rely on heuristics for the parts of the code you are not testing; define the annotations. Heuristics change more often than annotations do.</p></li>
+<li><p>If your test fits an existing spec and can share its schema, extend that schema and add your test case to that spec. Otherwise prefer your own schema over changing one that other tests depend on.</p></li>
+<li><p>A schema configuration (<code class="docutils literal notranslate"><span class="pre">conf/SCHEMA_NAME.conf.json</span></code>) looks like this. Leave out <code class="docutils literal notranslate"><span class="pre">entities</span></code> if the tables need no rows. See <code class="docutils literal notranslate"><span class="pre">test/specs/ag_reference/conf</span></code> for a complete example.</p>
+<div class="highlight-jsonc notranslate"><div class="highlight"><pre><span></span>{
+  &quot;schema&quot;: {
+    &quot;name&quot;: &quot;product&quot;,
+    &quot;createNew&quot;: true,
+    &quot;path&quot;: &quot;test/specs/SPEC_NAME/conf/product/schema.json&quot; // relative to the repository root
+  },
+  &quot;tables&quot;: { &quot;createNew&quot;: true },
+  &quot;entities&quot;: {
+    &quot;createNew&quot;: true,
+    &quot;path&quot;: &quot;test/specs/SPEC_NAME/conf/product/data&quot; // folder with one TABLE_NAME.json per table
+  }
+}
+</pre></div>
+</div>
+</li>
+</ul>
+</section>
+<section id="adding-a-spec">
+<h3>Adding a spec<a class="headerlink" href="#adding-a-spec" title="Permalink to this heading"></a></h3>
+<ol class="arabic">
+<li><p>Create <code class="docutils literal notranslate"><span class="pre">test/specs/SPEC_NAME/</span></code> with <code class="docutils literal notranslate"><span class="pre">conf/</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/</span></code> and <code class="docutils literal notranslate"><span class="pre">spec.ts</span></code> (see the <a class="reference internal" href="unit-test.html#file-structure"><span class="std std-ref">file structure</span></a>).</p></li>
+<li><p>List the test cases and schema configurations in <code class="docutils literal notranslate"><span class="pre">spec.ts</span></code>. They run in the order given. Use <code class="docutils literal notranslate"><span class="pre">schemaConfigurations:</span> <span class="pre">[]</span></code> if the spec needs no data.</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">runSpec</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;../../utils/run-spec&#39;</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="nx">comment</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;./tests/01.comment&#39;</span><span class="p">;</span>
 
-<span class="nx">it</span><span class="w"> </span><span class="p">(</span><span class="s2">&quot;test&quot;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">   </span><span class="nx">doTest</span><span class="p">().</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 1</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doOne</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 2 that is dependent on feature 1</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doTwo</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 3 that is dependent on feature 2</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doThree</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="c1">// test feature 4</span>
-<span class="w">   </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">&quot;something bad happened&quot;</span><span class="p">);</span>
-<span class="w">   </span><span class="p">});</span>
+<span class="nx">runSpec</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;In comment spec, &#39;</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">testCases</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">comment</span><span class="p">],</span>
+<span class="w">  </span><span class="nx">schemaConfigurations</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">&#39;/comment/conf/comment.conf.json&#39;</span><span class="p">],</span>
 <span class="p">});</span>
+</pre></div>
+</div>
+</li>
+<li><p>Add <code class="docutils literal notranslate"><span class="pre">SPEC_NAME</span></code> to <code class="docutils literal notranslate"><span class="pre">SPEC_ORDER</span></code> in <code class="docutils literal notranslate"><span class="pre">vitest.config.mts</span></code>. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lint</span></code> fails if a spec folder is missing from <code class="docutils literal notranslate"><span class="pre">SPEC_ORDER</span></code>, or a file in <code class="docutils literal notranslate"><span class="pre">tests/</span></code> isn’t imported by its <code class="docutils literal notranslate"><span class="pre">spec.ts</span></code>, since neither would ever run.</p></li>
+</ol>
+</section>
+<section id="test-cases">
+<h3>Test cases<a class="headerlink" href="#test-cases" title="Permalink to this heading"></a></h3>
+<p>A test case file exports <code class="docutils literal notranslate"><span class="pre">execute</span></code>, which <code class="docutils literal notranslate"><span class="pre">runSpec</span></code> calls with the spec’s <code class="docutils literal notranslate"><span class="pre">options</span></code>:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TestOptions</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;../../../utils/run-spec&#39;</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Reference</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@isrd-isi-edu/ermrestjs/src/models/reference&#39;</span><span class="p">;</span>
 
-<span class="c1">// the better version:</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">execute</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="o">:</span><span class="w"> </span><span class="kt">TestOptions</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">describe</span><span class="p">(</span><span class="s1">&#39;For reading a table with a comment,&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">schemaName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;schema_with_comment&#39;</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">reference</span><span class="o">:</span><span class="w"> </span><span class="kt">Reference</span><span class="p">;</span>
 
-<span class="nx">it</span><span class="w"> </span><span class="p">(</span><span class="s2">&quot;test1&quot;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">   </span><span class="nx">doTest</span><span class="p">().</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 1</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doOne</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 2</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doTwo</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="nx">done</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="nx">done</span><span class="p">.</span><span class="nx">fail</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
-<span class="w">   </span><span class="p">});</span>
-<span class="p">});</span>
+<span class="w">    </span><span class="nx">beforeAll</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">const</span><span class="w"> </span><span class="nx">uri</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">options</span><span class="p">.</span><span class="nx">url</span><span class="si">}</span><span class="sb">/catalog/</span><span class="si">${</span><span class="nx">options</span><span class="p">.</span><span class="nx">catalogId</span><span class="si">}</span><span class="sb">/entity/</span><span class="si">${</span><span class="nx">schemaName</span><span class="si">}</span><span class="sb">:table_with_comment`</span><span class="p">;</span>
+<span class="w">      </span><span class="nx">reference</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">options</span><span class="p">.</span><span class="nx">ermRest</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="nx">uri</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cid</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;test&#39;</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
 
-<span class="nx">it</span><span class="w"> </span><span class="p">(</span><span class="s2">&quot;test2&quot;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">   </span><span class="nx">doTest</span><span class="p">().</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 3</span>
-<span class="w">	  </span><span class="k">return</span><span class="w"> </span><span class="nx">doThree</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="c1">// test feature 4</span>
-<span class="w">	  </span><span class="nx">done</span><span class="p">();</span>
-<span class="w">   </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">	  </span><span class="nx">done</span><span class="p">.</span><span class="nx">fail</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
-<span class="w">   </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;has the table comment&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">expect</span><span class="p">(</span><span class="nx">reference</span><span class="p">.</span><span class="nx">table</span><span class="p">.</span><span class="nx">comment</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;comment mismatch&#39;</span><span class="p">).</span><span class="nx">toMatchObject</span><span class="p">({</span><span class="w"> </span><span class="nx">unformatted</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;table with a comment&#39;</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+
+<span class="w">    </span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;reads an empty table&#39;</span><span class="p">,</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">const</span><span class="w"> </span><span class="nx">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">reference</span><span class="p">.</span><span class="nx">read</span><span class="p">(</span><span class="mf">5</span><span class="p">);</span>
+<span class="w">      </span><span class="nx">expect</span><span class="p">(</span><span class="nx">page</span><span class="p">.</span><span class="nx">tuples</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;the comment schema has no rows&#39;</span><span class="p">).</span><span class="nx">toHaveLength</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">options</span></code> (<code class="docutils literal notranslate"><span class="pre">TestOptions</span></code> in <code class="docutils literal notranslate"><span class="pre">test/utils/run-spec.ts</span></code>) has <code class="docutils literal notranslate"><span class="pre">ermRest</span></code>, <code class="docutils literal notranslate"><span class="pre">url</span></code>, <code class="docutils literal notranslate"><span class="pre">authCookie</span></code> and <code class="docutils literal notranslate"><span class="pre">importUtils</span></code> right away, and <code class="docutils literal notranslate"><span class="pre">server</span></code>, <code class="docutils literal notranslate"><span class="pre">catalogId</span></code>, <code class="docutils literal notranslate"><span class="pre">catalog</span></code>, <code class="docutils literal notranslate"><span class="pre">entities</span></code> and <code class="docutils literal notranslate"><span class="pre">session</span></code> once the spec’s <code class="docutils literal notranslate"><span class="pre">beforeAll</span></code> has run. Read the latter inside hooks and tests, not in the <code class="docutils literal notranslate"><span class="pre">describe</span></code> body.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">options.ermRest</span></code> is the built <code class="docutils literal notranslate"><span class="pre">dist/ermrest.js</span></code>, typed with the <code class="docutils literal notranslate"><span class="pre">src</span></code> types.</p></li>
+<li><p>The shared helpers in <code class="docutils literal notranslate"><span class="pre">test/utils</span></code> are still JavaScript. Load them with <code class="docutils literal notranslate"><span class="pre">require</span></code>, so every test file shares one instance:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createRequire</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;node:module&#39;</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">require</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createRequire</span><span class="p">(</span><span class="k">import</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">url</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">utils</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">require</span><span class="p">(</span><span class="s1">&#39;../../../utils/utilities.js&#39;</span><span class="p">);</span>
+</pre></div>
+</div>
+</li>
+<li><p>Keep <code class="docutils literal notranslate"><span class="pre">describe</span></code> and <code class="docutils literal notranslate"><span class="pre">it</span></code> descriptions short: the action or expectation in a few words, not the assertion or the reason.</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="nx">it</span><span class="p">(</span><span class="s1">&#39;folds the condition source onto the display&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span><span class="w">   </span><span class="c1">// ✅</span>
+<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;should put the entity_set_i8 display in main requests with a condition object so it is read once instead of twice&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span><span class="w">  </span><span class="c1">// ❌</span>
+</pre></div>
+</div>
+</li>
+<li><p>Put separate checks in separate <code class="docutils literal notranslate"><span class="pre">it</span></code>s. When several <code class="docutils literal notranslate"><span class="pre">it</span></code>s build on each other, share the state through <code class="docutils literal notranslate"><span class="pre">let</span></code> variables in the <code class="docutils literal notranslate"><span class="pre">describe</span></code>.</p></li>
+<li><p>For tests that should only run locally or only on CI, check <code class="docutils literal notranslate"><span class="pre">process.env.CI</span></code>.</p></li>
+</ul>
+</section>
+<section id="async-code">
+<h3>Async code<a class="headerlink" href="#async-code" title="Permalink to this heading"></a></h3>
+<ul>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">async</span></code>/<code class="docutils literal notranslate"><span class="pre">await</span></code>.</p></li>
+<li><p>Await or return every promise. A test that doesn’t wait passes before its assertions run. The <code class="docutils literal notranslate"><span class="pre">no-floating-promises</span></code> lint rule catches most of these.</p></li>
+<li><p>Vitest collects a nested <code class="docutils literal notranslate"><span class="pre">describe</span></code> after the surrounding code has finished. In a loop, use <code class="docutils literal notranslate"><span class="pre">forEach</span></code> or <code class="docutils literal notranslate"><span class="pre">for...of</span></code> with <code class="docutils literal notranslate"><span class="pre">const</span></code>, never a <code class="docutils literal notranslate"><span class="pre">var</span></code> loop, or every iteration sees the last value. The <code class="docutils literal notranslate"><span class="pre">no-loop-func</span></code> lint rule catches this.</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="p">[</span><span class="s1">&#39;a&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;b&#39;</span><span class="p">].</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">name</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">describe</span><span class="p">(</span><span class="sb">`for </span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">,`</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">});</span>
 <span class="p">});</span>
 </pre></div>
 </div>
 </li>
 </ul>
-</li>
+</section>
+<section id="assertions">
+<h3>Assertions<a class="headerlink" href="#assertions" title="Permalink to this heading"></a></h3>
+<ul>
+<li><p>Use the global <code class="docutils literal notranslate"><span class="pre">expect</span></code>, not <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">{</span> <span class="pre">expect</span> <span class="pre">}</span> <span class="pre">from</span> <span class="pre">'vitest'</span></code>. The parity check counts assertions through the global one, and lint blocks the import.</p></li>
+<li><p>Give the message as the second argument: <code class="docutils literal notranslate"><span class="pre">expect(value,</span> <span class="pre">'row</span> <span class="pre">count</span> <span class="pre">mismatch').toBe(3)</span></code>.</p></li>
+<li><p>Every test must make at least one assertion (<code class="docutils literal notranslate"><span class="pre">requireAssertions</span></code>). Assertions in <code class="docutils literal notranslate"><span class="pre">beforeEach</span></code> and in helpers count, but not ones in <code class="docutils literal notranslate"><span class="pre">afterEach</span></code> or <code class="docutils literal notranslate"><span class="pre">beforeAll</span></code>. Always call a matcher: lint rejects a bare <code class="docutils literal notranslate"><span class="pre">expect(x)</span></code>, which checks nothing.</p></li>
+<li><p>Where our matchers differ from Vitest’s defaults (<code class="docutils literal notranslate"><span class="pre">test/setup/matchers.ts</span></code>):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">toEqual</span></code> is strict: an extra <code class="docutils literal notranslate"><span class="pre">undefined</span></code> property or a class instance compared to a plain object fails.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">toBeLessThan</span></code>, <code class="docutils literal notranslate"><span class="pre">toBeGreaterThan</span></code> and their <code class="docutils literal notranslate"><span class="pre">OrEqual</span></code> versions also compare strings.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">toMatch</span></code> with a string treats it as a regular expression.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">toThrow</span></code> compares the error’s <code class="docutils literal notranslate"><span class="pre">code</span></code>, or else its <code class="docutils literal notranslate"><span class="pre">message</span></code>, with the expected error. It also works with <code class="docutils literal notranslate"><span class="pre">await</span> <span class="pre">expect(promise).rejects.toThrow(...)</span></code>.</p></li>
 </ul>
+</li>
+<li><p>Our extra matchers:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="nx">expect</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]).</span><span class="nx">toHaveSameItems</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">],</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w">  </span><span class="c1">// true ignores the order</span>
+<span class="nx">expect</span><span class="p">(</span><span class="mf">1</span><span class="p">).</span><span class="nx">toBeAnyOf</span><span class="p">([</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">]);</span>
+<span class="nx">expect</span><span class="p">(</span><span class="nx">value</span><span class="p">).</span><span class="nx">toEqual</span><span class="p">(</span><span class="nx">expect</span><span class="p">.</span><span class="nx">anyNonNullObject</span><span class="p">());</span><span class="w">     </span><span class="c1">// expect.any(Object) also matches null</span>
+<span class="nx">expect</span><span class="p">(</span><span class="nx">value</span><span class="p">).</span><span class="nx">toEqual</span><span class="p">(</span><span class="nx">expect</span><span class="p">.</span><span class="nx">strictObjectContaining</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;a&#39;</span><span class="w"> </span><span class="p">}));</span>
+<span class="nx">expect</span><span class="p">(</span><span class="nx">list</span><span class="p">).</span><span class="nx">toEqual</span><span class="p">(</span><span class="nx">expect</span><span class="p">.</span><span class="nx">strictArrayContaining</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">]));</span>
+</pre></div>
+</div>
+<p>Prefer the strict asymmetric matchers to <code class="docutils literal notranslate"><span class="pre">expect.objectContaining</span></code> and <code class="docutils literal notranslate"><span class="pre">expect.arrayContaining</span></code>, which compare nested values loosely.</p>
+</li>
+<li><p>To add a matcher, add it to <code class="docutils literal notranslate"><span class="pre">test/setup/matchers.ts</span></code> and to its <code class="docutils literal notranslate"><span class="pre">CustomMatchers</span></code> interface.</p></li>
+</ul>
+</section>
+<section id="private-members">
+<h3>Private members<a class="headerlink" href="#private-members" title="Permalink to this heading"></a></h3>
+<p>Use bracket access. It keeps the real type, so the test still type-checks:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="nx">expect</span><span class="p">(</span><span class="nx">reference</span><span class="p">[</span><span class="s1">&#39;_location&#39;</span><span class="p">].</span><span class="nx">path</span><span class="p">).</span><span class="nx">toContain</span><span class="p">(</span><span class="nx">schemaName</span><span class="p">);</span>
+</pre></div>
+</div>
+</section>
+<section id="mocking-requests">
+<h3>Mocking requests<a class="headerlink" href="#mocking-requests" title="Permalink to this heading"></a></h3>
+<p>The tests use <a class="reference external" href="https://github.com/nock/nock">nock</a> to fake server responses. Pass <code class="docutils literal notranslate"><span class="pre">allowUnmocked</span></code> so other requests still reach the server, and clean up afterwards:</p>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="nx">nock</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;nock&#39;</span><span class="p">;</span>
+
+<span class="nx">afterEach</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">nock</span><span class="p">.</span><span class="nx">cleanAll</span><span class="p">();</span>
+<span class="w">  </span><span class="nx">nock</span><span class="p">.</span><span class="nx">enableNetConnect</span><span class="p">();</span>
+<span class="p">});</span>
+
+<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;returns a 409 as a conflict error&#39;</span><span class="p">,</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">nock</span><span class="p">(</span><span class="nx">options</span><span class="p">.</span><span class="nx">url</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">&#39;ermrest&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">),</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">allowUnmocked</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">})</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">&#39;/ermrest/catalog/1234&#39;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">reply</span><span class="p">(</span><span class="mf">409</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;409 Conflict\nThe request conflicts with the state of the server.&#39;</span><span class="p">);</span>
+<span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">expect</span><span class="p">(</span><span class="nx">options</span><span class="p">.</span><span class="nx">server</span><span class="p">.</span><span class="nx">catalogs</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">&#39;1234&#39;</span><span class="p">)).</span><span class="nx">rejects</span><span class="p">.</span><span class="nx">toMatchObject</span><span class="p">({</span><span class="w"> </span><span class="nx">code</span><span class="o">:</span><span class="w"> </span><span class="kt">409</span><span class="p">,</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Conflict&#39;</span><span class="w"> </span><span class="p">});</span>
+<span class="p">});</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="common-issues-errors">
+<h2>Common issues/errors<a class="headerlink" href="#common-issues-errors" title="Permalink to this heading"></a></h2>
+<section id="test-timed-out-in-180000ms">
+<h3><code class="docutils literal notranslate"><span class="pre">Test</span> <span class="pre">timed</span> <span class="pre">out</span> <span class="pre">in</span> <span class="pre">180000ms</span></code><a class="headerlink" href="#test-timed-out-in-180000ms" title="Permalink to this heading"></a></h3>
+<p>A promise never settles.</p>
+</section>
+<section id="expected-any-number-of-assertion-but-got-none">
+<h3><code class="docutils literal notranslate"><span class="pre">expected</span> <span class="pre">any</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">assertion,</span> <span class="pre">but</span> <span class="pre">got</span> <span class="pre">none</span></code><a class="headerlink" href="#expected-any-number-of-assertion-but-got-none" title="Permalink to this heading"></a></h3>
+<p>The test made no assertion: a loop that never ran, a check inside a promise that wasn’t awaited, or checks that only happen in <code class="docutils literal notranslate"><span class="pre">afterEach</span></code>. Fix the test rather than adding a placeholder assertion.</p>
+</section>
+<section id="importing-the-schemas-failed">
+<h3><code class="docutils literal notranslate"><span class="pre">importing</span> <span class="pre">the</span> <span class="pre">schemas</span> <span class="pre">failed:</span> <span class="pre">...</span></code><a class="headerlink" href="#importing-the-schemas-failed" title="Permalink to this heading"></a></h3>
+<p>The spec’s <code class="docutils literal notranslate"><span class="pre">beforeAll</span></code> failed while importing its schemas. The message includes the failing request (method, URL, status); check the paths in the schema configuration. <code class="docutils literal notranslate"><span class="pre">reading</span> <span class="pre">the</span> <span class="pre">catalog</span> <span class="pre">failed</span></code> and <code class="docutils literal notranslate"><span class="pre">reading</span> <span class="pre">the</span> <span class="pre">session</span> <span class="pre">failed</span></code> point at the server or the cookies.</p>
+</section>
+<section id="environment-variable-is-not-set">
+<h3><code class="docutils literal notranslate"><span class="pre">...</span> <span class="pre">environment</span> <span class="pre">variable</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">set</span></code><a class="headerlink" href="#environment-variable-is-not-set" title="Permalink to this heading"></a></h3>
+<p>See <a class="reference internal" href="unit-test.html#setup"><span class="std std-ref">Setup</span></a>.</p>
+</section>
+<section id="errors-after-a-spec-s-last-test-are-lost">
+<h3>Errors after a spec’s last test are lost<a class="headerlink" href="#errors-after-a-spec-s-last-test-are-lost" title="Permalink to this heading"></a></h3>
+<p>Each spec runs in its own worker, which ends with its last test. Anything still running then, like an unawaited promise, can’t fail the run. Await everything.</p>
+</section>
+</section>
+<section id="legacy-javascript-test-cases-temporary">
+<h2>Legacy JavaScript test cases (temporary)<a class="headerlink" href="#legacy-javascript-test-cases-temporary" title="Permalink to this heading"></a></h2>
+<p>This section describes the compatibility layer for the test cases that were written for jasmine. It goes away with <code class="docutils literal notranslate"><span class="pre">test/setup/jasmine-to-vitest.ts</span></code>, once the last JavaScript test case is converted.</p>
+<section id="what-the-compatibility-layer-supports">
+<h3>What the compatibility layer supports<a class="headerlink" href="#what-the-compatibility-layer-supports" title="Permalink to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">done</span></code> and <code class="docutils literal notranslate"><span class="pre">done.fail</span></code> callbacks on <code class="docutils literal notranslate"><span class="pre">it</span></code> and the hooks. Calling <code class="docutils literal notranslate"><span class="pre">done</span></code> twice, or taking <code class="docutils literal notranslate"><span class="pre">done</span></code> and also returning a promise, fails the run.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">xit</span></code>, which maps to <code class="docutils literal notranslate"><span class="pre">it.skip</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">jasmine.any</span></code>, <code class="docutils literal notranslate"><span class="pre">jasmine.objectContaining</span></code> and <code class="docutils literal notranslate"><span class="pre">jasmine.arrayContaining</span></code>, which map to the strict helpers under <a class="reference internal" href="#assertions"><span class="std std-ref">Assertions</span></a>.</p></li>
+<li><p>Inside these tests a failed <code class="docutils literal notranslate"><span class="pre">expect</span></code> records the failure and the test keeps going, and in hooks it throws. This applies to the TypeScript tests too while the layer exists.</p></li>
+</ul>
+</section>
+<section id="converting-a-file">
+<h3>Converting a file<a class="headerlink" href="#converting-a-file" title="Permalink to this heading"></a></h3>
+<p>New test files must be TypeScript: <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lint</span></code> fails on a JavaScript file under <code class="docutils literal notranslate"><span class="pre">test/</span></code> that isn’t in <code class="docutils literal notranslate"><span class="pre">test/lint/legacy-js-files.txt</span></code>. When you change a JavaScript test case, convert it in the same PR:</p>
+<ol class="arabic">
+<li><p>Rename it to <code class="docutils literal notranslate"><span class="pre">.ts</span></code>, turn <code class="docutils literal notranslate"><span class="pre">exports.execute</span> <span class="pre">=</span> <span class="pre">function</span> <span class="pre">(options)</span></code> into <code class="docutils literal notranslate"><span class="pre">export</span> <span class="pre">const</span> <span class="pre">execute</span> <span class="pre">=</span> <span class="pre">(options:</span> <span class="pre">TestOptions)</span> <span class="pre">=&gt;</span></code>, and load helpers with <code class="docutils literal notranslate"><span class="pre">require</span></code> as shown in <a class="reference internal" href="#test-cases"><span class="std std-ref">Test cases</span></a>.</p></li>
+<li><p>Replace every <code class="docutils literal notranslate"><span class="pre">done</span></code> callback with <code class="docutils literal notranslate"><span class="pre">async</span></code>/<code class="docutils literal notranslate"><span class="pre">await</span></code>:</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="c1">// before</span>
+<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;reads the rows&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">reference</span><span class="p">.</span><span class="nx">read</span><span class="p">(</span><span class="mf">5</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">page</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">expect</span><span class="p">(</span><span class="nx">page</span><span class="p">.</span><span class="nx">tuples</span><span class="p">.</span><span class="nx">length</span><span class="p">).</span><span class="nx">toBe</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">done</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">done</span><span class="p">.</span><span class="nx">fail</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="p">});</span>
+</pre></div>
+</div>
+<div class="highlight-ts notranslate"><div class="highlight"><pre><span></span><span class="c1">// after</span>
+<span class="nx">it</span><span class="p">(</span><span class="s1">&#39;reads the rows&#39;</span><span class="p">,</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">reference</span><span class="p">.</span><span class="nx">read</span><span class="p">(</span><span class="mf">5</span><span class="p">);</span>
+<span class="w">  </span><span class="nx">expect</span><span class="p">(</span><span class="nx">page</span><span class="p">.</span><span class="nx">tuples</span><span class="p">.</span><span class="nx">length</span><span class="p">).</span><span class="nx">toBe</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="p">});</span>
+</pre></div>
+</div>
+</li>
+<li><p>Replace <code class="docutils literal notranslate"><span class="pre">jasmine.any(Object)</span></code> with <code class="docutils literal notranslate"><span class="pre">expect.anyNonNullObject()</span></code>, and <code class="docutils literal notranslate"><span class="pre">jasmine.objectContaining</span></code>/<code class="docutils literal notranslate"><span class="pre">jasmine.arrayContaining</span></code> with <code class="docutils literal notranslate"><span class="pre">expect.strictObjectContaining</span></code>/<code class="docutils literal notranslate"><span class="pre">expect.strictArrayContaining</span></code>. Move a matcher message argument to <code class="docutils literal notranslate"><span class="pre">expect</span></code>: <code class="docutils literal notranslate"><span class="pre">toBe(x,</span> <span class="pre">'msg')</span></code> becomes <code class="docutils literal notranslate"><span class="pre">expect(value,</span> <span class="pre">'msg').toBe(x)</span></code>.</p></li>
+<li><p>Update the import in <code class="docutils literal notranslate"><span class="pre">spec.ts</span></code> and remove the file from <code class="docutils literal notranslate"><span class="pre">test/lint/legacy-js-files.txt</span></code>.</p></li>
+<li><p>Push with <code class="docutils literal notranslate"><span class="pre">[parity]</span></code> in the commit message. The <a class="reference internal" href="unit-test.html#ci"><span class="std std-ref">parity check</span></a> must show the same results and assertion counts as before.</p></li>
+</ol>
+</section>
+<section id="id1">
+<h3>Common issues/errors<a class="headerlink" href="#id1" title="Permalink to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Test</span> <span class="pre">timed</span> <span class="pre">out</span> <span class="pre">in</span> <span class="pre">180000ms</span></code>: <code class="docutils literal notranslate"><span class="pre">done</span></code> was never called, for example because the error path threw before reaching <code class="docutils literal notranslate"><span class="pre">done.fail</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">...():</span> <span class="pre">done</span> <span class="pre">callbacks</span> <span class="pre">are</span> <span class="pre">only</span> <span class="pre">supported</span> <span class="pre">on</span> <span class="pre">plain</span> <span class="pre">it()</span></code>: a <code class="docutils literal notranslate"><span class="pre">done</span></code> callback was given to <code class="docutils literal notranslate"><span class="pre">it.each</span></code>, <code class="docutils literal notranslate"><span class="pre">describe</span></code> or another API the layer doesn’t wrap. Use <code class="docutils literal notranslate"><span class="pre">async</span></code>/<code class="docutils literal notranslate"><span class="pre">await</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">after</span> <span class="pre">done()</span> <span class="pre">was</span> <span class="pre">called:</span> <span class="pre">...</span></code>: an assertion failed or an error was thrown after the test called <code class="docutils literal notranslate"><span class="pre">done()</span></code>, so the test had already passed. Move <code class="docutils literal notranslate"><span class="pre">done()</span></code> to the end of the chain, or switch to <code class="docutils literal notranslate"><span class="pre">async</span></code>/<code class="docutils literal notranslate"><span class="pre">await</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">done()</span> <span class="pre">was</span> <span class="pre">called</span> <span class="pre">more</span> <span class="pre">than</span> <span class="pre">once</span></code> or <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">test</span> <span class="pre">or</span> <span class="pre">hook</span> <span class="pre">that</span> <span class="pre">takes</span> <span class="pre">done</span> <span class="pre">must</span> <span class="pre">not</span> <span class="pre">also</span> <span class="pre">return</span> <span class="pre">a</span> <span class="pre">promise</span></code>: use either <code class="docutils literal notranslate"><span class="pre">done</span></code> or a returned promise, once.</p></li>
+</ul>
+</section>
+</section>
 </section>
 
 

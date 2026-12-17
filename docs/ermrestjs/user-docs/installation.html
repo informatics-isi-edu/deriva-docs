@@ -1523,25 +1523,13 @@ dependencies into the <code class="docutils literal notranslate"><span class="pr
 </section>
 <section id="unit-testing">
 <h2>Unit Testing<a class="headerlink" href="#unit-testing" title="Permalink to this heading"></a></h2>
-<p>Before running the test cases you need to set the environment variables.</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">ERMREST_URL</span></code>: the URL to the ERMrest service on a (possibly, remote) host.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">AUTH_COOKIE</span></code>: a primary user cookie valid to the (possibly, remote) host running the ERMrest service.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">RESTRICTED_AUTH_COOKIE</span></code>: a secondary user cookie valid to the (possibly, remote) host running the ERMrest service.</p></li>
-</ul>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">ERMREST_URL</span><span class="o">=</span>https://hostname/ermrest
-<span class="nb">export</span><span class="w"> </span><span class="nv">AUTH_COOKIE</span><span class="o">=</span>YOUR_WEBAUTHN_COOKIE
-<span class="nb">export</span><span class="w"> </span><span class="nv">RESTRICTED_AUTH_COOKIE</span><span class="o">=</span>YOUR_SECOND_USER_WEBAUTHN_COOKIE
-</pre></div>
-</div>
-<p>You also need to ensure all dependencies are installed (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">dist</span></code> only installed modules needed for build) by running the following:</p>
+<p>Install the test dependencies and build without reinstalling them, set <code class="docutils literal notranslate"><span class="pre">ERMREST_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">AUTH_COOKIE</span></code> and <code class="docutils literal notranslate"><span class="pre">RESTRICTED_AUTH_COOKIE</span></code>, and run the tests:</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>deps-test
+make<span class="w"> </span>dist-wo-deps
+make<span class="w"> </span><span class="nb">test</span>
 </pre></div>
 </div>
-<p>To execute the tests, run the following command:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span><span class="nb">test</span>
-</pre></div>
-</div>
+<p>See <a class="reference internal" href="../dev-docs/unit-test.html"><span class="std std-doc">Unit testing</span></a> for the details.</p>
 </section>
 <section id="more-help">
 <h2>More Help<a class="headerlink" href="#more-help" title="Permalink to this heading"></a></h2>

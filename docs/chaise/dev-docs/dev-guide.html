@@ -1484,6 +1484,7 @@
 <li><p>General</p></li>
 <li><p>React/TypeScript</p></li>
 <li><p><a class="reference internal" href="#lint"><span class="std std-ref">Lint</span></a></p></li>
+<li><p><a class="reference internal" href="#type-checking"><span class="std std-ref">Type checking</span></a></p></li>
 <li><p>CSS/SCSS</p>
 <ul>
 <li><p><a class="reference internal" href="#supporting-styles-and-classes-in-configuration"><span class="std std-ref">Supporting styles and classes in configuration</span></a></p></li>
@@ -1519,6 +1520,7 @@
 <li><p>1. Install Chaise and dev dependencies</p></li>
 <li><p>2. Use AppWrapper for your app</p></li>
 <li><p>3. Configure webpack and build</p></li>
+<li><p>4. Type check</p></li>
 </ul>
 </li>
 <li><p><a class="reference internal" href="#error-handling"><span class="std std-ref">Error handling</span></a></p>
@@ -1909,6 +1911,13 @@ you’re 100% sure what you’re doing is correct:</p>
 </div>
 </li>
 <li><p>Using the previously described method, you can also change rules locally, but we generally recommend against it .</p></li>
+</ul>
+</section>
+<section id="type-checking">
+<h3>Type checking<a class="headerlink" href="#type-checking" title="Permalink to this heading"></a></h3>
+<ul class="simple">
+<li><p>Babel strips the types without checking them, so neither <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">dist</span></code> nor the linter catches type errors. Run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">typecheck</span></code> to check the <code class="docutils literal notranslate"><span class="pre">src</span></code> and <code class="docutils literal notranslate"><span class="pre">test</span></code> folders. CI runs it right after <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lint</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tsc</span></code> also checks the dependency source that our imports reach, such as the ermrestjs TypeScript files. Errors in those files are ignored, since each package is checked in its own repository. Only errors in Chaise’s own files fail the command.</p></li>
 </ul>
 </section>
 <section id="id3">
@@ -2341,6 +2350,14 @@ npm<span class="w"> </span>link<span class="w"> </span>@isrd-isi-edu/ermrestjs
 <span class="p">};</span>
 </pre></div>
 </div>
+</section>
+<section id="type-check">
+<h3>4. Type check<a class="headerlink" href="#type-check" title="Permalink to this heading"></a></h3>
+<p>Babel strips the types without checking them, so the build doesn’t catch type errors. Chaise ships the script it uses for its own type check:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>node<span class="w"> </span>node_modules/@isrd-isi-edu/chaise/scripts/typecheck.mjs
+</pre></div>
+</div>
+<p>It runs <code class="docutils literal notranslate"><span class="pre">tsc</span></code> with your <code class="docutils literal notranslate"><span class="pre">tsconfig.json</span></code>, and fails only on errors in your own files, since <code class="docutils literal notranslate"><span class="pre">tsc</span></code> also checks the Chaise source that your imports reach. Extra arguments are passed to <code class="docutils literal notranslate"><span class="pre">tsc</span></code> (e.g., <code class="docutils literal notranslate"><span class="pre">-p</span> <span class="pre">tsconfig.app.json</span></code>).</p>
 </section>
 </section>
 <section id="error-handling">
